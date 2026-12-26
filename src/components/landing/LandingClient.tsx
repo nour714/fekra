@@ -15,6 +15,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
+import { HOME_FAQS, OCCASION_PAGES } from "@/lib/occasions-seo";
 import {
   CATEGORY_LABELS,
   getTemplatesByCategory,
@@ -337,6 +338,50 @@ export function LandingClient() {
                 </div>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* OCCASION GUIDES + FAQ (SEO + Helpful Answers) */}
+      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
+        <div className="mb-10">
+          <h2 className="font-display text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">
+            اختر هديتك حسب المناسبة
+          </h2>
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">
+            أفكار جاهزة وقوالب مخصصة لكل مناسبة طوال السنة.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            {OCCASION_PAGES.map((occ) => (
+              <Link
+                key={occ.slug}
+                href={`/occasions/${occ.slug}`}
+                className="inline-flex min-h-[42px] items-center rounded-full border border-[var(--border-subtle)] bg-white px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+              >
+                {occ.navLabelAr}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-[var(--border-subtle)] bg-white p-6 sm:p-8">
+          <h2 className="font-display text-2xl font-bold text-[var(--text-primary)] sm:text-3xl">
+            الأسئلة الشائعة عن {APP_CONFIG.brandNameAr}
+          </h2>
+          <div className="mt-5 divide-y divide-[var(--border-subtle)]">
+            {HOME_FAQS.map((faq) => (
+              <details key={faq.question} className="group py-4 first:pt-0 last:pb-0">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-[var(--text-primary)] sm:text-base">
+                  <span>{faq.question}</span>
+                  <span className="text-lg font-normal text-[var(--accent-primary)] transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {faq.answer}
+                </p>
+              </details>
+            ))}
           </div>
         </div>
       </section>

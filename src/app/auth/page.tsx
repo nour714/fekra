@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "تسجيل الدخول",
+  robots: { index: false, follow: false },
 };
 
 export default function AuthPage() {

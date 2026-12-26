@@ -7,8 +7,10 @@ import { SiteHeader } from "@/components/ui/SiteHeader";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "استوديو تصميم الهدية",
-  description: "صمّم هديتك الرقمية التفاعلية بمعاينة حية وشاركها فوراً.",
+  title: "اصنع هديتك الرقمية التفاعلية مجاناً",
+  description:
+    "استوديو تصميم الهدايا الرقمية التفاعلية: اختر قالباً، أضف صورك ورسالتك الصوتية وكلمة السر بمعاينة حية، وانشر فوراً برابط خاص وQR Code.",
+  alternates: { canonical: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/create` },
 };
 
 export default async function CreateGiftPage({

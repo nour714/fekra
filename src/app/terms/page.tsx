@@ -5,6 +5,8 @@ import { APP_CONFIG } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "الشروط والأحكام",
+  description: `شروط وأحكام استخدام منصة ${APP_CONFIG.brandNameAr} لصناعة الهدايا الرقمية التفاعلية.`,
+  alternates: { canonical: `${APP_CONFIG.appUrl}/terms` },
 };
 
 export default function TermsPage() {

@@ -27,18 +27,59 @@ const arefRuqaa = Aref_Ruqaa({
 export const metadata: Metadata = {
   metadataBase: new URL(APP_CONFIG.appUrl),
   title: {
-    default: `${APP_CONFIG.brandNameAr} — اصنع هدية رقمية تفاعلية في دقيقتين`,
+    default: `${APP_CONFIG.brandNameAr} — اصنع هدية رقمية تفاعلية في دقيقتين | هدايا أونلاين برابط وQR`,
     template: `%s | ${APP_CONFIG.brandNameAr}`,
   },
   description:
-    "منصة عربية لصناعة هدايا رقمية تفاعلية بظرف مختوم بالشمع، كلمة سر، كبسولة زمنية، رسالة صوتية، كارت خدش، ومعرض صور — شاركها فوراً برابط خاص أو QR Code.",
+    "اصنع هدية رقمية تفاعلية مجاناً بالعربي: ظرف مختوم بالشمع، كلمة سر، كبسولة زمنية، رسالة صوتية بصوتك، عداد علاقة، كارت خدش، ومعرض صور — رابط فوري وQR Code لواتساب.",
+  keywords: [
+    "هدية رقمية تفاعلية",
+    "هدايا أونلاين مصر",
+    "رسالة حب برابط",
+    "هدية عيد ميلاد رابط",
+    "ظرف مختوم بالشمع",
+    "كبسولة زمنية",
+    "كارت خدش إلكتروني",
+    "هدية تخرج رقمية",
+    "هدية عيد الأم أونلاين",
+    "منصة فكرة للهدايا",
+    "Fekra digital gifts",
+  ],
+  authors: [{ name: APP_CONFIG.brandNameAr, url: APP_CONFIG.appUrl }],
+  creator: APP_CONFIG.brandNameAr,
+  publisher: APP_CONFIG.brandNameAr,
+  alternates: {
+    canonical: APP_CONFIG.appUrl,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   openGraph: {
     type: "website",
     locale: "ar_EG",
-    title: `${APP_CONFIG.brandNameAr} — هدايا رقمية تفاعلية تُحفظ للذكرى`,
+    url: APP_CONFIG.appUrl,
+    siteName: `${APP_CONFIG.brandNameAr} (${APP_CONFIG.brandNameEn})`,
+    title: `${APP_CONFIG.brandNameAr} — اصنع هدية رقمية تفاعلية تُحفظ للذكرى`,
     description:
-      "اختر قالباً، خصّصه بمعاينة حيّة، وشارك لحظتك في رابط خاص وQR Code خلال دقيقتين — مجاناً خلال الإطلاق التجريبي.",
+      "اختر قالباً، خصّصه بصورك وصوتك وكلمة سر بمعاينة حيّة، وشارك رابطاً خاصاً وQR Code على واتساب خلال دقيقتين — مجاناً.",
   },
+  twitter: {
+    card: "summary_large_image",
+    title: `${APP_CONFIG.brandNameAr} — هدايا رقمية تفاعلية برابط وQR`,
+    description:
+      "ظرف مختوم بالشمع، عداد مباشر، رسالة صوتية، كبسولة زمنية، وكارت خدش — اصنع هديتك مجاناً في دقيقتين.",
+  },
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
 };
 
 export const viewport: Viewport = {

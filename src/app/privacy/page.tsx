@@ -5,6 +5,8 @@ import { APP_CONFIG } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "سياسة الخصوصية",
+  description: `تعرف على كيفية حماية خصوصية هداياك وصورك وبياناتك على منصة ${APP_CONFIG.brandNameAr}.`,
+  alternates: { canonical: `${APP_CONFIG.appUrl}/privacy` },
 };
 
 export default function PrivacyPage() {
