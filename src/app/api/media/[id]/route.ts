@@ -19,6 +19,9 @@ export async function GET(request: Request, ctx: RouteCtx) {
   const isOwner = Boolean(session && (session.userId === media.ownerId || session.role === "admin"));
 
   if (!isOwner) {
+    if (media.kind === "payment_receipt") {
+      return NextResponse.json({ error: "غير مصرّح" }, { status: 403 });
+    }
     if (!media.giftId) {
       return NextResponse.json({ error: "غير مصرّح" }, { status: 403 });
     }
