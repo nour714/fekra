@@ -17,6 +17,8 @@ import type { RecipientGender, SenderGender } from "@/lib/copy-gender";
 import type { RecipientGiftView } from "@/lib/db/types";
 import { getTemplateById, TEMPLATES } from "@/lib/templates";
 import { GiftExperience } from "../gift/GiftExperience";
+import { ArabicDatePicker } from "../ui/ArabicDatePicker";
+import { CustomSelect } from "../ui/CustomSelect";
 import { QrModal } from "../ui/QrModal";
 import { type BuilderPhotoItem, ImageUploader } from "./ImageUploader";
 import { VoiceRecorder } from "./VoiceRecorder";
@@ -525,32 +527,50 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="block text-sm font-semibold">
-                  صيغة المرسل
-                  <select
-                    value={draft.senderGender}
-                    onChange={(e) => update("senderGender", e.target.value as SenderGender)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] bg-white px-4 text-sm outline-none focus:border-[var(--accent-primary)]"
-                  >
-                    <option value="male">مذكر</option>
-                    <option value="female">مؤنث</option>
-                    <option value="neutral">محايد / عائلة</option>
-                  </select>
-                </label>
+                <div>
+                  <span className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]">
+                    صيغة المرسل
+                  </span>
+                  <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="صيغة المرسل">
+                    {(
+                      [
+                        { value: "male", label: "مذكر" },
+                        { value: "female", label: "مؤنث" },
+                        { value: "neutral", label: "عائلة" },
+                      ] as const
+                    ).map((opt) => {
+                      const active = draft.senderGender === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => update("senderGender", opt.value)}
+                          className={`min-h-[44px] rounded-2xl border px-2 text-xs font-semibold transition-all ${
+                            active
+                              ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white shadow-xs"
+                              : "border-[var(--border-subtle)] bg-white text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                <label className="block text-sm font-semibold">
-                  صيغة المخاطب (لضبط ـي / ـك تلقائياً)
-                  <select
-                    value={draft.recipientGender}
-                    onChange={(e) => update("recipientGender", e.target.value as RecipientGender)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] bg-white px-4 text-sm outline-none focus:border-[var(--accent-primary)]"
-                  >
-                    <option value="female">مؤنث (لكِ / افتحي)</option>
-                    <option value="male">مذكر (لكَ / افتح)</option>
-                    <option value="neutral">محايد (لك)</option>
-                    <option value="plural">جمع / عائلة (لكم / افتحوا)</option>
-                  </select>
-                </label>
+                <CustomSelect
+                  label="صيغة المخاطب (لضبط ـي / ـك تلقائياً)"
+                  value={draft.recipientGender}
+                  onChange={(val) => update("recipientGender", val as RecipientGender)}
+                  options={[
+                    { value: "female", label: "مؤنث", description: "لكِ / افتحي" },
+                    { value: "male", label: "مذكر", description: "لكَ / افتح" },
+                    { value: "neutral", label: "محايد", description: "لك" },
+                    { value: "plural", label: "جمع / عائلة", description: "لكم / افتحوا" },
+                  ]}
+                />
               </div>
             </div>
           ) : null}
@@ -605,16 +625,14 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                 </label>
               ) : null}
 
-              <label className="block text-sm font-semibold">
-                كبسولة زمنية — لا تُفتح قبل هذا الموعد (اختياري)
-                <input
-                  type="datetime-local"
-                  dir="ltr"
-                  value={draft.unlockAt}
-                  onChange={(e) => update("unlockAt", e.target.value)}
-                  className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] px-4 text-sm outline-none focus:border-[var(--accent-primary)]"
-                />
-              </label>
+              <ArabicDatePicker
+                label="كبسولة زمنية — لا تُفتح قبل هذا الموعد (اختياري)"
+                mode="datetime"
+                quickPresets="future"
+                placeholder="اختر تاريخ ووقت فتح الهدية…"
+                value={draft.unlockAt}
+                onChange={(val) => update("unlockAt", val)}
+              />
             </div>
           ) : null}
 
@@ -664,12 +682,12 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                       onChange={(e) => update("counterLabel", e.target.value)}
                       className="min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-white px-3 text-sm outline-none"
                     />
-                    <input
-                      type="date"
-                      dir="ltr"
+                    <ArabicDatePicker
+                      mode="date"
+                      placeholder="تاريخ المناسبة…"
+                      allowClear={false}
                       value={draft.counterDate}
-                      onChange={(e) => update("counterDate", e.target.value)}
-                      className="min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-white px-3 text-sm outline-none"
+                      onChange={(val) => update("counterDate", val)}
                     />
                   </div>
                 ) : null}
@@ -680,21 +698,19 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
           {step === 3 ? (
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="block text-sm font-semibold">
-                  الموسيقى الخلفية (مرخّصة ومدمجة)
-                  <select
-                    value={draft.songRef}
-                    onChange={(e) => update("songRef", e.target.value)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] bg-white px-4 text-sm outline-none"
-                  >
-                    <option value="">بدون موسيقى خلفية</option>
-                    {AUDIO_LIBRARY.map((track) => (
-                      <option key={track.id} value={track.id}>
-                        {track.titleAr} — {track.moodAr}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <CustomSelect
+                  label="الموسيقى الخلفية (مرخّصة ومدمجة)"
+                  value={draft.songRef}
+                  onChange={(val) => update("songRef", val)}
+                  options={[
+                    { value: "", label: "بدون موسيقى خلفية" },
+                    ...AUDIO_LIBRARY.map((track) => ({
+                      value: track.id,
+                      label: track.titleAr,
+                      description: track.moodAr,
+                    })),
+                  ]}
+                />
 
                 <label className="block text-sm font-semibold">
                   رابط أغنية خارجي اختياري (Spotify / YouTube)

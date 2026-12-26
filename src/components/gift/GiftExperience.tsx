@@ -8,6 +8,7 @@ import { APP_CONFIG } from "@/lib/config";
 import { getGenderedCopy } from "@/lib/copy-gender";
 import type { RecipientGiftView } from "@/lib/db/types";
 import { getTemplateById } from "@/lib/templates";
+import { CustomSelect } from "../ui/CustomSelect";
 import { AudioPlayer } from "./AudioPlayer";
 import { FinalMessageOverlay } from "./FinalMessageOverlay";
 import { LiveCounter } from "./LiveCounter";
@@ -270,20 +271,20 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
               <p className="mt-4 text-sm font-medium text-emerald-700">تم استلام بلاغك وسنراجعه فوراً. شكراً لك.</p>
             ) : (
               <>
-                <label className="mt-4 block text-sm font-medium">
-                  سبب البلاغ
-                  <select
+                <div className="mt-4">
+                  <CustomSelect
+                    label="سبب البلاغ"
                     value={reportReason}
-                    onChange={(e) => setReportReason(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm"
-                  >
-                    <option value="inappropriate">محتوى غير لائق</option>
-                    <option value="harassment">إزعاج أو مضايقة</option>
-                    <option value="privacy">انتهاك خصوصية</option>
-                    <option value="spam">رسالة مزعجة</option>
-                    <option value="other">سبب آخر</option>
-                  </select>
-                </label>
+                    onChange={setReportReason}
+                    options={[
+                      { value: "inappropriate", label: "محتوى غير لائق" },
+                      { value: "harassment", label: "إزعاج أو مضايقة" },
+                      { value: "privacy", label: "انتهاك خصوصية" },
+                      { value: "spam", label: "رسالة مزعجة" },
+                      { value: "other", label: "سبب آخر" },
+                    ]}
+                  />
+                </div>
                 <label className="mt-3 block text-sm font-medium">
                   ملاحظة إضافية (اختياري)
                   <textarea
