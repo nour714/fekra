@@ -13,34 +13,34 @@ interface SiteHeaderProps {
 export function SiteHeader({ isLoggedIn = false }: SiteHeaderProps) {
   return (
     <header className="pointer-events-none sticky top-0 z-40 px-3 pt-2.5 sm:px-6 sm:pt-3">
-      <div className="pointer-events-auto mx-auto flex h-15 max-w-6xl items-center justify-between gap-2 rounded-full border border-[var(--border-subtle)] bg-white/88 px-3.5 shadow-lg shadow-[#18131a]/[0.06] backdrop-blur-md sm:h-16 sm:gap-3 sm:px-5">
+      <div className="pointer-events-auto mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 rounded-full border border-[var(--border-subtle)] bg-white/90 px-3 shadow-lg shadow-[#18131a]/[0.06] backdrop-blur-md sm:h-16 sm:gap-3 sm:px-5">
         <Link
           href="/"
-          className="flex items-center transition-opacity hover:opacity-90"
+          className="flex shrink-0 items-center transition-opacity hover:opacity-90"
           aria-label={`الصفحة الرئيسية - ${APP_CONFIG.brandNameAr}`}
         >
-          <BrandLogo size="sm" />
+          <BrandLogo size="sm" compactOnMobile />
         </Link>
 
-        <nav aria-label="التنقل الرئيسي" className="flex items-center gap-1.5 sm:gap-2.5">
+        <nav aria-label="التنقل الرئيسي" className="flex shrink-0 items-center gap-1 sm:gap-2.5">
           <Link
             href="/#templates"
-            className="hidden min-h-[40px] items-center rounded-full px-3.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] sm:inline-flex"
+            className="hidden min-h-[40px] items-center whitespace-nowrap rounded-full px-3.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] sm:inline-flex"
           >
             القوالب
           </Link>
           <Link
             href={isLoggedIn ? "/dashboard" : "/auth"}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)] sm:px-3.5"
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)] sm:min-h-[40px] sm:px-3.5 sm:text-sm"
           >
-            <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+            <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{isLoggedIn ? "هداياي" : "دخول"}</span>
           </Link>
           <Link
             href="/create"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[var(--accent-primary-hover)] sm:px-4 sm:text-sm"
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[var(--accent-primary-hover)] sm:min-h-[40px] sm:px-4 sm:text-sm"
           >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
             <span>اصنع هديتك</span>
           </Link>
         </nav>

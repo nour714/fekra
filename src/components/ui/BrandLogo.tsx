@@ -92,6 +92,7 @@ interface BrandLogoProps {
   size?: "sm" | "md" | "lg";
   theme?: "light" | "dark";
   showTagline?: boolean;
+  compactOnMobile?: boolean;
 }
 
 export function BrandLogo({
@@ -99,6 +100,7 @@ export function BrandLogo({
   size = "md",
   theme = "light",
   showTagline = true,
+  compactOnMobile = false,
 }: BrandLogoProps) {
   const iconPx = size === "sm" ? 36 : size === "lg" ? 54 : 42;
   const titleClass =
@@ -107,23 +109,29 @@ export function BrandLogo({
   const subColor = theme === "dark" ? "text-[#E4C8CF]" : "text-[var(--text-secondary)]";
 
   return (
-    <span className="inline-flex items-center gap-2.5 select-none">
+    <span className="inline-flex shrink-0 items-center gap-2 select-none sm:gap-2.5">
       <BrandMark size={iconPx} className="shrink-0 drop-shadow-sm" />
       {variant === "full" ? (
         <span className="flex flex-col leading-none">
-          <span className="flex items-baseline gap-1.5">
+          <span className="flex items-baseline gap-1.5 whitespace-nowrap">
             <span className={`font-display font-bold tracking-tight ${titleClass} ${inkColor}`}>
               {APP_CONFIG.brandNameAr}
             </span>
             <span
-              className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-gold-text)] opacity-85"
+              className={`text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-gold-text)] opacity-85 ${
+                compactOnMobile ? "hidden sm:inline" : ""
+              }`}
               dir="ltr"
             >
               {APP_CONFIG.brandNameEn}
             </span>
           </span>
           {showTagline ? (
-            <span className={`mt-1 text-[11px] font-medium ${subColor}`}>
+            <span
+              className={`mt-1 whitespace-nowrap text-[11px] font-medium ${subColor} ${
+                compactOnMobile ? "hidden sm:block" : ""
+              }`}
+            >
               هدايا تُحفظ للذكرى
             </span>
           ) : null}
