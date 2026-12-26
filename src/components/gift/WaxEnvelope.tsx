@@ -35,7 +35,7 @@ export function WaxEnvelope({
   };
 
   return (
-    <div className="flex flex-col items-center justify-center text-center">
+    <div className="flex w-full flex-col items-center justify-center text-center">
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -60,16 +60,27 @@ export function WaxEnvelope({
         type="button"
         onClick={handleTap}
         aria-label={`${tapLabel} من ${senderName}`}
-        className={`group relative cursor-pointer select-none rounded-3xl border-0 bg-transparent p-0 transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-2 ${
-          compact ? "h-52 w-full max-w-[300px]" : "h-60 w-full max-w-[328px] sm:h-68 sm:max-w-[400px]"
+        className={`group relative block cursor-pointer select-none rounded-2xl border-0 bg-transparent p-0 transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-2 ${
+          compact
+            ? "aspect-[1.48/1] w-full max-w-[300px]"
+            : "aspect-[1.48/1] w-full max-w-[340px] sm:max-w-[400px]"
         }`}
         style={{ perspective: "1000px" }}
       >
-        {/* Inner letter card peeking out on open */}
+        {/* Envelope back / interior */}
+        <div
+          className="absolute inset-0 z-0 rounded-2xl shadow-2xl"
+          style={{
+            backgroundColor: theme.envelopeBody,
+            boxShadow: `0 24px 60px -15px rgba(0,0,0,0.45), inset 0 0 0 1px ${theme.sealRim}33`,
+          }}
+        />
+
+        {/* Inner letter card tucked inside pocket, slides upward on open */}
         <motion.div
-          animate={opening ? { y: -56, opacity: 1 } : { y: 0, opacity: 0.9 }}
+          animate={opening ? { y: -64, opacity: 1 } : { y: 4, opacity: 0 }}
           transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-          className="paper-grain absolute inset-x-4 bottom-4 top-6 z-10 flex flex-col items-center justify-center rounded-2xl border shadow-lg"
+          className="paper-grain absolute inset-x-5 bottom-4 top-4 z-10 flex flex-col items-center justify-start rounded-xl border pt-5 shadow-lg"
           style={{
             backgroundColor: theme.paperBg,
             color: theme.paperText,
@@ -80,26 +91,48 @@ export function WaxEnvelope({
           <span className="mt-1 text-xs opacity-70">من {senderName}</span>
         </motion.div>
 
-        {/* Envelope back base */}
-        <div
-          className="absolute inset-0 z-0 rounded-2xl shadow-2xl"
-          style={{
-            backgroundColor: theme.envelopeBody,
-            boxShadow: `0 24px 60px -15px rgba(0,0,0,0.45), inset 0 0 0 1px ${theme.sealRim}33`,
-          }}
-        />
+        {/* Envelope front pocket (left, right, and bottom folds — no side gaps) */}
+        <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-2xl">
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `linear-gradient(115deg, ${theme.envelopeBody} 0%, ${theme.envelopeFlap} 100%)`,
+              clipPath: "polygon(0 0, 52% 52%, 0 100%)",
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `linear-gradient(245deg, ${theme.envelopeBody} 0%, ${theme.envelopeFlap} 100%)`,
+              clipPath: "polygon(100% 0, 48% 52%, 100% 100%)",
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `linear-gradient(180deg, ${theme.envelopeFlap} 0%, ${theme.envelopeBody} 100%)`,
+              clipPath: "polygon(0 100%, 50% 47%, 100% 100%)",
+            }}
+          />
+          {/* Subtle fold seam highlights */}
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full"
+          >
+            <polyline
+              points="0,100 50,47 100,100"
+              fill="none"
+              stroke={theme.sealRim}
+              strokeOpacity="0.22"
+              strokeWidth="0.6"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        </div>
 
-        {/* Envelope front fold */}
-        <div
-          className="absolute inset-0 z-20 rounded-2xl"
-          style={{
-            background: `linear-gradient(155deg, ${theme.envelopeBody} 0%, ${theme.envelopeFlap} 100%)`,
-            clipPath: "polygon(0 38%, 50% 62%, 100% 38%, 100% 100%, 0 100%)",
-            borderRadius: "1rem",
-          }}
-        />
-
-        {/* Decorative subtle diagonal seam */}
+        {/* Subtle outer rim */}
         <div
           className="pointer-events-none absolute inset-0 z-20 rounded-2xl"
           style={{
@@ -113,31 +146,58 @@ export function WaxEnvelope({
           transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
           style={{
             transformOrigin: "top center",
-            background: `linear-gradient(180deg, ${theme.envelopeFlap} 0%, ${theme.envelopeBody} 100%)`,
-            clipPath: "polygon(0 0, 100% 0, 50% 60%)",
             backfaceVisibility: "hidden",
+            filter: "drop-shadow(0 6px 10px rgba(0, 0, 0, 0.28))",
           }}
-          className="absolute inset-x-0 top-0 z-30 h-full rounded-t-2xl drop-shadow-md"
-        />
+          className="pointer-events-none absolute inset-x-0 top-0 z-30 h-full overflow-hidden rounded-t-2xl"
+        >
+          <div
+            className="h-full w-full"
+            style={{
+              background: `linear-gradient(180deg, ${theme.envelopeFlap} 0%, ${theme.envelopeBody} 100%)`,
+              clipPath: "polygon(0 0, 100% 0, 50% 58%)",
+            }}
+          />
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full"
+          >
+            <polyline
+              points="0,0 50,58 100,0"
+              fill="none"
+              stroke={theme.sealRim}
+              strokeOpacity="0.32"
+              strokeWidth="0.7"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        </motion.div>
 
         {/* Embossed Wax Seal */}
-        <motion.div
-          animate={opening ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 }}
-          transition={{ duration: 0.28 }}
-          className="animate-seal-pulse absolute left-1/2 top-[53%] z-40 flex h-[76px] w-[76px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full shadow-xl"
-          style={{
-            background: `radial-gradient(circle at 30% 25%, ${theme.sealColor}, #290710 140%)`,
-            border: `2.5px solid ${theme.sealRim}`,
-            boxShadow: `0 10px 25px rgba(0,0,0,0.42), inset 0 2px 6px rgba(255,255,255,0.22)`,
-          }}
-        >
-          <span
-            className="font-script text-sm font-bold tracking-wide text-[#fff7eb]"
-            dir="rtl"
+        <div className="pointer-events-none absolute left-1/2 top-[56%] z-40 -translate-x-1/2 -translate-y-1/2">
+          <motion.div
+            animate={opening ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 }}
+            transition={{ duration: 0.28 }}
           >
-            {initials}
-          </span>
-        </motion.div>
+            <div
+              className={`${opening ? "" : "animate-seal-pulse"} flex h-[74px] w-[74px] items-center justify-center rounded-full shadow-xl`}
+              style={{
+                background: `radial-gradient(circle at 30% 25%, ${theme.sealColor}, #290710 140%)`,
+                border: `2.5px solid ${theme.sealRim}`,
+                boxShadow: `0 10px 25px rgba(0,0,0,0.42), inset 0 2px 6px rgba(255,255,255,0.22)`,
+              }}
+            >
+              <span
+                className="font-script text-sm font-bold tracking-wide text-[#fff7eb]"
+                dir="rtl"
+              >
+                {initials}
+              </span>
+            </div>
+          </motion.div>
+        </div>
       </button>
 
       <motion.div

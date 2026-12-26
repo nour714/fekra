@@ -93,7 +93,7 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
 
       <main
         id="main-content"
-        className={`relative z-10 mx-auto max-w-2xl px-4 ${
+        className={`relative z-10 mx-auto w-full max-w-2xl px-4 ${
           opened ? "py-10 sm:py-14" : "flex min-h-[calc(100dvh-48px)] items-center justify-center py-12"
         }`}
       >

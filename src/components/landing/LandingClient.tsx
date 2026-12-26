@@ -112,47 +112,115 @@ export function LandingClient() {
                 type="button"
                 onClick={() => setSealCracked((prev) => !prev)}
                 aria-label={sealCracked ? "إعادة إغلاق الظرف التجريبي" : "فتح الظرف التجريبي"}
-                className="relative mx-auto mt-6 block h-48 w-full max-w-[300px] cursor-pointer rounded-2xl border-0 bg-transparent p-0"
+                className="relative mx-auto mt-12 block aspect-[1.48/1] w-full max-w-[300px] cursor-pointer rounded-2xl border-0 bg-transparent p-0"
+                style={{ perspective: "1000px" }}
               >
+                <div className="absolute inset-0 z-0 rounded-2xl bg-[#4A1221] shadow-xl" />
+
                 <motion.div
-                  animate={sealCracked ? { y: -42, opacity: 1 } : { y: 0, opacity: 0.92 }}
+                  animate={sealCracked ? { y: -44, opacity: 1 } : { y: 4, opacity: 0 }}
                   transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                  className="paper-grain absolute inset-x-3 bottom-3 top-4 z-10 flex flex-col items-center justify-center rounded-xl border border-[#D9B16C]/50 bg-[#FBF4E9] p-4 text-[#28141A] shadow-lg"
+                  className="paper-grain absolute inset-x-4 bottom-3 top-3 z-10 flex flex-col items-center justify-start rounded-xl border border-[#D9B16C]/50 bg-[#FBF4E9] px-4 pt-3.5 text-[#28141A] shadow-lg"
                 >
-                  <p className="font-display text-lg font-bold">إليكِ يا مريم</p>
-                  <p className="mt-1 text-xs leading-relaxed opacity-85">
+                  <p className="font-display text-lg font-bold leading-snug">إليكِ يا مريم</p>
+                  <p className="mt-1 max-w-[205px] text-[11px] leading-relaxed opacity-85">
                     «مهما عدّت السنين، هتفضلي أجمل صدفة في حياتي…»
                   </p>
                 </motion.div>
 
-                <div className="absolute inset-0 z-0 rounded-2xl bg-[#4A1221] shadow-xl" />
+                <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-2xl">
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: "linear-gradient(115deg, #4A1221 0%, #5C182A 100%)",
+                      clipPath: "polygon(0 0, 52% 52%, 0 100%)",
+                    }}
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: "linear-gradient(245deg, #4A1221 0%, #5C182A 100%)",
+                      clipPath: "polygon(100% 0, 48% 52%, 100% 100%)",
+                    }}
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: "linear-gradient(180deg, #5C182A 0%, #4A1221 100%)",
+                      clipPath: "polygon(0 100%, 50% 47%, 100% 100%)",
+                    }}
+                  />
+                  <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    className="absolute inset-0 h-full w-full"
+                  >
+                    <polyline
+                      points="0,100 50,47 100,100"
+                      fill="none"
+                      stroke="#D9B16C"
+                      strokeOpacity="0.22"
+                      strokeWidth="0.6"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                </div>
+
                 <div
-                  className="absolute inset-0 z-20 rounded-2xl"
-                  style={{
-                    background: "linear-gradient(155deg, #4A1221 0%, #5C182A 100%)",
-                    clipPath: "polygon(0 38%, 50% 62%, 100% 38%, 100% 100%, 0 100%)",
-                  }}
+                  className="pointer-events-none absolute inset-0 z-20 rounded-2xl"
+                  style={{ border: "1px solid rgba(217, 177, 108, 0.25)" }}
                 />
+
                 <motion.div
                   animate={sealCracked ? { rotateX: -165 } : { rotateX: 0 }}
                   transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                   style={{
                     transformOrigin: "top center",
-                    background: "linear-gradient(180deg, #5C182A 0%, #4A1221 100%)",
-                    clipPath: "polygon(0 0, 100% 0, 50% 60%)",
                     backfaceVisibility: "hidden",
+                    filter: "drop-shadow(0 6px 10px rgba(0, 0, 0, 0.28))",
                   }}
-                  className="absolute inset-x-0 top-0 z-30 h-full rounded-t-2xl"
-                />
-                <motion.div
-                  animate={sealCracked ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 }}
-                  className="animate-seal-pulse absolute left-1/2 top-[53%] z-40 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D9B16C] shadow-lg"
-                  style={{
-                    background: "radial-gradient(circle at 30% 25%, #8E1B31, #290710 140%)",
-                  }}
+                  className="pointer-events-none absolute inset-x-0 top-0 z-30 h-full overflow-hidden rounded-t-2xl"
                 >
-                  <span className="font-script text-sm text-[#FFF7EB]">ع · م</span>
+                  <div
+                    className="h-full w-full"
+                    style={{
+                      background: "linear-gradient(180deg, #5C182A 0%, #4A1221 100%)",
+                      clipPath: "polygon(0 0, 100% 0, 50% 58%)",
+                    }}
+                  />
+                  <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    className="absolute inset-0 h-full w-full"
+                  >
+                    <polyline
+                      points="0,0 50,58 100,0"
+                      fill="none"
+                      stroke="#D9B16C"
+                      strokeOpacity="0.32"
+                      strokeWidth="0.7"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
                 </motion.div>
+
+                <div className="pointer-events-none absolute left-1/2 top-[56%] z-40 -translate-x-1/2 -translate-y-1/2">
+                  <motion.div
+                    animate={sealCracked ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 }}
+                    transition={{ duration: 0.25 }}
+                  >
+                    <div
+                      className={`${sealCracked ? "" : "animate-seal-pulse"} flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#D9B16C] shadow-lg`}
+                      style={{
+                        background: "radial-gradient(circle at 30% 25%, #8E1B31, #290710 140%)",
+                      }}
+                    >
+                      <span className="font-script text-sm text-[#FFF7EB]">ع · م</span>
+                    </div>
+                  </motion.div>
+                </div>
               </button>
 
               <div className="mt-6 flex items-center justify-center gap-3">

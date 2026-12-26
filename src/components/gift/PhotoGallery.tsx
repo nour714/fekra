@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
 import type { ResolvedPhoto } from "@/lib/db/types";
+import { isLtrRevealSequence } from "@/lib/reveal-direction";
 import type { TemplateThemeTokens } from "@/lib/templates";
 
 interface PhotoGalleryProps {
@@ -27,7 +28,12 @@ export function PhotoGallery({ photos, title, revealWord, theme }: PhotoGalleryP
     : photos.map((p) => p.revealChar).filter(Boolean);
 
   const hasRevealLetters = letters.length > 0;
-  const allRevealed = photos.every((_, i) => revealed[i] || !letters[i]);
+  const allRevealed = photos.every((p, i) => Boolean(revealed[i]) || !(p.revealChar || letters[i]));
+  const joinedReveal = (
+    revealWord.replace(/\s+/g, "") ||
+    photos.map((p) => p.revealChar || "").join("")
+  ).trim();
+  const isLtrReveal = isLtrRevealSequence(joinedReveal);
 
   return (
     <section
@@ -46,7 +52,11 @@ export function PhotoGallery({ photos, title, revealWord, theme }: PhotoGalleryP
             <p className="text-xs" style={{ color: theme.textMuted }}>
               اضغط على كل صورة لكشف الحرف المخفي
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-2" aria-live="polite">
+            <div
+              dir={isLtrReveal ? "ltr" : "rtl"}
+              className="flex flex-wrap items-center justify-center gap-2"
+              aria-live="polite"
+            >
               {photos.map((p, idx) => {
                 const ch = p.revealChar || letters[idx];
                 if (!ch) return null;
@@ -67,7 +77,11 @@ export function PhotoGallery({ photos, title, revealWord, theme }: PhotoGalleryP
               })}
             </div>
             {allRevealed && revealWord ? (
-              <p className="font-script text-xl" style={{ color: theme.accent }}>
+              <p
+                dir={isLtrReveal ? "ltr" : "rtl"}
+                className="font-script text-xl"
+                style={{ color: theme.accent }}
+              >
                 {revealWord}
               </p>
             ) : null}
