@@ -455,7 +455,7 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
         </button>
       </div>
 
-      <ol className="mb-6 flex gap-2 overflow-x-auto pb-2" aria-label="خطوات التصميم">
+      <ol className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1" aria-label="خطوات التصميم">
         {STEPS.map((s) => {
           const active = step === s.id;
           const done = step > s.id;
@@ -896,7 +896,7 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                 type="button"
                 disabled={publishing}
                 onClick={handlePublish}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 text-sm font-bold text-white shadow-lg hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+                className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-4 text-center text-xs font-bold text-white shadow-lg hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 sm:flex-none sm:px-7 sm:text-sm"
               >
                 <Sparkles className="h-4 w-4" />
                 <span>

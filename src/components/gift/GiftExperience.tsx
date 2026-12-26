@@ -82,7 +82,7 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
           <span>هذه معاينة حيّة لقالب «{template.nameAr}»</span>
           <Link
             href={`/create?template=${template.id}`}
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-3.5 font-bold"
+            className="inline-flex min-h-[38px] items-center gap-1 rounded-full px-4 font-bold"
             style={{ backgroundColor: theme.accent, color: theme.accentText }}
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />

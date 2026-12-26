@@ -77,7 +77,7 @@ export default async function OccasionLandingPage({ params }: PageProps) {
 
       <main id="main-content" className="mx-auto max-w-4xl flex-1 px-4 py-10 sm:px-6 sm:py-16">
         <nav aria-label="مسار التنقل" className="mb-6 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-          <Link href="/" className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]">
+          <Link href="/" className="inline-flex min-h-[36px] items-center gap-1 hover:text-[var(--text-primary)]">
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             <span>الرئيسية</span>
           </Link>
@@ -120,10 +120,10 @@ export default async function OccasionLandingPage({ params }: PageProps) {
             {occ.intro}
           </p>
 
-          <div className="mt-7 flex flex-wrap gap-3">
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link
               href={`/create?template=${tpl.id}`}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full px-6 text-sm font-bold shadow-md transition-opacity hover:opacity-95"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-bold shadow-md transition-opacity hover:opacity-95 sm:w-auto"
               style={{ backgroundColor: tpl.theme.accent, color: tpl.theme.accentText }}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -131,7 +131,7 @@ export default async function OccasionLandingPage({ params }: PageProps) {
             </Link>
             <Link
               href={`/demo/${tpl.slug}`}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full border px-6 text-sm font-semibold"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border px-6 text-sm font-semibold sm:w-auto"
               style={{ borderColor: tpl.theme.surfaceBorder, color: tpl.theme.text }}
             >
               <Eye className="h-4 w-4" aria-hidden="true" />
@@ -180,7 +180,7 @@ export default async function OccasionLandingPage({ params }: PageProps) {
               <Link
                 key={other.slug}
                 href={`/occasions/${other.slug}`}
-                className="rounded-full border border-[var(--border-subtle)] bg-white px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
+                className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--border-subtle)] bg-white px-4 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
               >
                 {other.navLabelAr}
               </Link>

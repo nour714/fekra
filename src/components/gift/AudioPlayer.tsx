@@ -155,26 +155,6 @@ export function AudioPlayer({
               {subtitle}
             </p>
           ) : null}
-
-          <div className="mt-2 flex items-center gap-2" dir="ltr">
-            <span className="tabular-nums text-[11px]" style={{ color: theme.textMuted }}>
-              {formatTime(currentTime)}
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={progressMax}
-              step={0.1}
-              value={Math.min(currentTime, progressMax)}
-              onChange={handleSeek}
-              aria-label={`التحكم في موضع ${title}`}
-              className="h-1.5 flex-1 cursor-pointer accent-current"
-              style={{ color: theme.accent }}
-            />
-            <span className="tabular-nums text-[11px]" style={{ color: theme.textMuted }}>
-              {formatTime(duration)}
-            </span>
-          </div>
         </div>
 
         <button
@@ -186,6 +166,26 @@ export function AudioPlayer({
         >
           {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         </button>
+      </div>
+
+      <div className="mt-3 flex items-center gap-2.5" dir="ltr">
+        <span className="w-10 shrink-0 text-start text-[11px] tabular-nums" style={{ color: theme.textMuted }}>
+          {formatTime(currentTime)}
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={progressMax}
+          step={0.1}
+          value={Math.min(currentTime, progressMax)}
+          onChange={handleSeek}
+          aria-label={`التحكم في موضع ${title}`}
+          className="h-1.5 min-w-0 w-full flex-1 cursor-pointer accent-current"
+          style={{ color: theme.accent }}
+        />
+        <span className="w-10 shrink-0 text-end text-[11px] tabular-nums" style={{ color: theme.textMuted }}>
+          {formatTime(duration)}
+        </span>
       </div>
 
       {errorMsg ? (

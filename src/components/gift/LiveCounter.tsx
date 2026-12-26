@@ -23,12 +23,15 @@ export function LiveCounter({ dateIso, label, theme }: LiveCounterProps) {
 
   const cells: Array<{ value: number; unit: "year" | "month" | "day" | "hour" | "minute" | "second" }> = [
     ...(data.years > 0 ? [{ value: data.years, unit: "year" as const }] : []),
-    { value: data.months, unit: "month" },
+    ...(data.years > 0 || data.months > 0 ? [{ value: data.months, unit: "month" as const }] : []),
     { value: data.days, unit: "day" },
     { value: data.hours, unit: "hour" },
     { value: data.minutes, unit: "minute" },
     { value: data.seconds, unit: "second" },
   ];
+
+  const isFourCell = cells.length === 4;
+  const isSixCell = cells.length >= 6;
 
   return (
     <section
@@ -48,14 +51,20 @@ export function LiveCounter({ dateIso, label, theme }: LiveCounterProps) {
       ) : null}
 
       <div
-        className={`mt-5 grid gap-2.5 sm:gap-3 ${
-          cells.length >= 6 ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-3 sm:grid-cols-5"
-        }`}
+        className={
+          isFourCell
+            ? "mt-5 grid grid-cols-4 gap-2 sm:gap-3"
+            : isSixCell
+              ? "mt-5 grid grid-cols-3 gap-2.5 sm:grid-cols-6 sm:gap-3"
+              : "mt-5 flex flex-wrap justify-center gap-2.5 sm:grid sm:grid-cols-5 sm:gap-3"
+        }
       >
         {cells.map((cell) => (
           <div
             key={cell.unit}
-            className="flex flex-col items-center justify-center rounded-2xl border px-2 py-3.5"
+            className={`flex flex-col items-center justify-center rounded-2xl border px-2 py-3.5 ${
+              !isFourCell && !isSixCell ? "w-[calc(33.333%-0.5rem)] sm:w-auto" : ""
+            }`}
             style={{
               backgroundColor: theme.bgSecondary,
               borderColor: theme.surfaceBorder,

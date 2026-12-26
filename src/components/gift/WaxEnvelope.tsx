@@ -61,7 +61,7 @@ export function WaxEnvelope({
         onClick={handleTap}
         aria-label={`${tapLabel} من ${senderName}`}
         className={`group relative cursor-pointer select-none rounded-3xl border-0 bg-transparent p-0 transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-2 ${
-          compact ? "h-52 w-80" : "h-60 w-[328px] sm:h-68 sm:w-[400px]"
+          compact ? "h-52 w-full max-w-[300px]" : "h-60 w-full max-w-[328px] sm:h-68 sm:max-w-[400px]"
         }`}
         style={{ perspective: "1000px" }}
       >

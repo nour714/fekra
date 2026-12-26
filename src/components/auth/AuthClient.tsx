@@ -294,7 +294,7 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
                     <button
                       type="button"
                       onClick={() => switchMode("reset")}
-                      className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+                      className="inline-flex min-h-[36px] -my-2 items-center px-1 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
                     >
                       نسيت كلمة السر؟
                     </button>

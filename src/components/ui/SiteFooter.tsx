@@ -16,18 +16,18 @@ export function SiteFooter() {
 
           <nav
             aria-label="روابط التذييل"
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--text-secondary)]"
+            className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-[var(--text-secondary)]"
           >
-            <Link href="/#templates" className="hover:text-[var(--text-primary)]">
+            <Link href="/#templates" className="inline-flex min-h-[38px] items-center hover:text-[var(--text-primary)]">
               القوالب
             </Link>
-            <Link href="/create" className="hover:text-[var(--text-primary)]">
+            <Link href="/create" className="inline-flex min-h-[38px] items-center hover:text-[var(--text-primary)]">
               استوديو التصميم
             </Link>
-            <Link href="/privacy" className="hover:text-[var(--text-primary)]">
+            <Link href="/privacy" className="inline-flex min-h-[38px] items-center hover:text-[var(--text-primary)]">
               سياسة الخصوصية
             </Link>
-            <Link href="/terms" className="hover:text-[var(--text-primary)]">
+            <Link href="/terms" className="inline-flex min-h-[38px] items-center hover:text-[var(--text-primary)]">
               الشروط والأحكام
             </Link>
           </nav>
@@ -35,14 +35,14 @@ export function SiteFooter() {
 
         <nav
           aria-label="هدايا حسب المناسبة"
-          className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--border-subtle)] pt-5 text-xs text-[var(--text-secondary)]"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--border-subtle)] pt-5 text-xs text-[var(--text-secondary)]"
         >
           <span className="font-semibold text-[var(--text-primary)]">المناسبات:</span>
           {OCCASION_PAGES.map((occ) => (
             <Link
               key={occ.slug}
               href={`/occasions/${occ.slug}`}
-              className="hover:text-[var(--accent-primary)]"
+              className="inline-flex min-h-[36px] items-center hover:text-[var(--accent-primary)]"
             >
               {occ.navLabelAr}
             </Link>

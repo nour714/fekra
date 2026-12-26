@@ -80,17 +80,17 @@ export function LandingClient() {
               اختار قالباً، خصّصه بصورك وصوتك وكلمة سر ومفاجأة خدش بمعاينة حية، وشارك رابطاً خاصاً أو QR Code على واتساب في دقيقتين — بدون أي انتظار أو شغل يدوي.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
               <Link
                 href="/create"
-                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 text-base font-bold text-white shadow-lg shadow-[#8e1f3f]/20 transition-all hover:-translate-y-0.5 hover:bg-[var(--accent-primary-hover)]"
+                className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 text-base font-bold text-white shadow-lg shadow-[#8e1f3f]/20 transition-all hover:-translate-y-0.5 hover:bg-[var(--accent-primary-hover)] sm:w-auto"
               >
                 <Wand2 className="h-5 w-5" aria-hidden="true" />
                 <span>اصنع هديتك مجاناً</span>
               </Link>
               <Link
                 href="/demo/crimson-seal"
-                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white px-6 text-base font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)]"
+                className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white px-6 text-base font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)] sm:w-auto"
               >
                 <Eye className="h-5 w-5" aria-hidden="true" />
                 <span>جرّب الديمو الحي</span>
@@ -184,7 +184,7 @@ export function LandingClient() {
 
         {/* Category Filter */}
         <div
-          className="mb-8 flex gap-2 overflow-x-auto pb-2"
+          className="no-scrollbar mb-8 flex gap-2 overflow-x-auto pb-1"
           role="tablist"
           aria-label="تصفية القوالب حسب المناسبة"
         >
