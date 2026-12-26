@@ -21,7 +21,6 @@ import {
   getTemplateById,
   getTemplatesByCategory,
   type TemplateCategory,
-  TEMPLATES,
 } from "@/lib/templates";
 
 const CATEGORIES: Array<TemplateCategory | "all"> = [

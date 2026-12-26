@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getSession } from "@/lib/auth";
 import { GiftBuilder } from "@/components/builder/GiftBuilder";
 import { SiteHeader } from "@/components/ui/SiteHeader";
+import { APP_CONFIG } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   title: "اصنع هديتك الرقمية التفاعلية مجاناً",
   description:
     "استوديو تصميم الهدايا الرقمية التفاعلية: اختر قالباً، أضف صورك ورسالتك الصوتية وكلمة السر بمعاينة حية، وانشر فوراً برابط خاص وQR Code.",
-  alternates: { canonical: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/create` },
+  alternates: { canonical: `${APP_CONFIG.appUrl}/create` },
 };
 
 export default async function CreateGiftPage({
