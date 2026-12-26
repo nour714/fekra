@@ -2,44 +2,6 @@ import { getAudioTrackById } from "./audio-library";
 import type { RecipientGiftView } from "./db/types";
 import { safeExternalUrl } from "./security";
 
-function svgDataCard(bg1: string, bg2: string, accent: string, title: string, subtitle: string, glyph: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="${bg1}"/>
-      <stop offset="100%" stop-color="${bg2}"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="480" fill="url(#g)"/>
-  <circle cx="540" cy="80" r="120" fill="${accent}" opacity="0.16"/>
-  <circle cx="100" cy="400" r="150" fill="${accent}" opacity="0.12"/>
-  <rect x="28" y="28" width="584" height="424" rx="22" fill="none" stroke="${accent}" stroke-opacity="0.35" stroke-width="2"/>
-  <text x="320" y="195" text-anchor="middle" font-size="78" fill="${accent}">${glyph}</text>
-  <text x="320" y="278" text-anchor="middle" font-family="Georgia, serif" font-size="34" font-weight="bold" fill="#FFFFFF" opacity="0.96">${title}</text>
-  <text x="320" y="328" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" fill="#FFFFFF" opacity="0.78">${subtitle}</text>
-</svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-function lightSvgDataCard(bg1: string, bg2: string, accent: string, ink: string, title: string, subtitle: string, glyph: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="${bg1}"/>
-      <stop offset="100%" stop-color="${bg2}"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="480" fill="url(#g)"/>
-  <circle cx="530" cy="95" r="110" fill="${accent}" opacity="0.18"/>
-  <circle cx="110" cy="395" r="130" fill="${accent}" opacity="0.12"/>
-  <rect x="28" y="28" width="584" height="424" rx="22" fill="none" stroke="${accent}" stroke-opacity="0.32" stroke-width="2"/>
-  <text x="320" y="195" text-anchor="middle" font-size="78" fill="${accent}">${glyph}</text>
-  <text x="320" y="278" text-anchor="middle" font-family="Georgia, serif" font-size="34" font-weight="bold" fill="${ink}">${title}</text>
-  <text x="320" y="328" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" fill="${ink}" opacity="0.75">${subtitle}</text>
-</svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
 export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
   "crimson-seal": {
     id: "demo-crimson-seal",
@@ -58,26 +20,26 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
     photos: [
       {
         id: "p1",
-        url: svgDataCard("#4C1223", "#230810", "#D9B16C", "أول قهوة سوا", "شتاء الزمالك — 2024", "☕"),
-        caption: "أول مرة قعدنا نتكلم ومش حاسين بالوقت",
+        url: "/demo/crimson-1.webp",
+        caption: "أول قهوة سوا — أول مرة قعدنا نتكلم ومش حاسين بالوقت",
         revealChar: "ب",
       },
       {
         id: "p2",
-        url: svgDataCard("#5A1629", "#1E070D", "#E3C184", "غروب النيل", "أحلى تمشية", "🌙"),
-        caption: "الضحكة اللي خطفت قلبي من يومها",
+        url: "/demo/crimson-2.webp",
+        caption: "غروب النيل — الضحكة اللي خطفت قلبي من يومها",
         revealChar: "ح",
       },
       {
         id: "p3",
-        url: svgDataCard("#3F0E1D", "#19060B", "#D9B16C", "يوم خطوبتنا", "أجمل بداية", "💍"),
-        caption: "كل العيلة كانت فرحانة بس فرحتي كانت ضعفين",
+        url: "/demo/crimson-3.webp",
+        caption: "يوم خطوبتنا — كل العيلة كانت فرحانة بس فرحتي كانت ضعفين",
         revealChar: "ب",
       },
       {
         id: "p4",
-        url: svgDataCard("#631A2D", "#260911", "#F2D59B", "دايماً معاً", "وكل السنين الجاية", "❤"),
-        caption: "وعد نكمّل كل الذكريات الجاية سوا",
+        url: "/demo/crimson-4.webp",
+        caption: "دايماً معاً — وعد نكمّل كل الذكريات الجاية سوا",
         revealChar: "ك",
       },
     ],
@@ -125,9 +87,9 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
     scratchImageUrl: null,
     isDemo: true,
     photos: [
-      { id: "p1", url: svgDataCard("#2F2863", "#121329", "#C5A8F5", "ليل إسكندرية", "بحر وهدوء", "🌊"), caption: "الكلام ما بيخلصش وأنت جنبي", revealChar: "س" },
-      { id: "p2", url: svgDataCard("#3B3375", "#171834", "#D8C6FF", "تحت النجوم", "وعد جديد", "✨"), caption: "كل حلم حكيناه سوا بقى أقرب", revealChar: "و" },
-      { id: "p3", url: svgDataCard("#24204F", "#0F1024", "#C5A8F5", "بيتي وأماني", "إلى الأبد", "🌙"), caption: "شكراً إنك سندي الأول دايماً", revealChar: "ا" },
+      { id: "p1", url: "/demo/lavender-1.webp", caption: "ليل إسكندرية — الكلام ما بيخلصش وأنت جنبي", revealChar: "س" },
+      { id: "p2", url: "/demo/lavender-2.webp", caption: "تحت النجوم — كل حلم حكيناه سوا بقى أقرب", revealChar: "و" },
+      { id: "p3", url: "/demo/lavender-3.webp", caption: "بيتي وأماني — شكراً إنك سندي الأول دايماً", revealChar: "ا" },
     ],
     payload: {
       letterTitle: "تحت نفس السماء",
@@ -163,10 +125,10 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
     scratchImageUrl: null,
     isDemo: true,
     photos: [
-      { id: "p1", url: lightSvgDataCard("#FFE4C7", "#FFD2DA", "#C93D52", "#2A1812", "أحلى عيد ميلاد", "سنة جديدة مليانة فرح", "🎂"), caption: "تستاهلي أحلى سنة في حياتك", revealChar: "ف" },
-      { id: "p2", url: lightSvgDataCard("#FFF1C9", "#FFE0D1", "#D1493B", "#2A1812", "ضحكتنا سوا", "أجمل طاقة إيجابية", "🎉"), caption: "كل تجمع بيكون أحلى بيكي", revealChar: "ر" },
-      { id: "p3", url: lightSvgDataCard("#FFE5EC", "#FFF3D9", "#C93D52", "#2A1812", "تحقيق الأحلام", "الجاي أحلى", "🎈"), caption: "ربنا يحقق كل أمنية في قلبك", revealChar: "ح" },
-      { id: "p4", url: lightSvgDataCard("#FFEAD6", "#FFD7E2", "#D1493B", "#2A1812", "دايماً منوّرة", "كل سنة وإنتِ بخير", "✨"), caption: "هتفضلي أقرب أخت وصاحبة", revealChar: "ة" },
+      { id: "p1", url: "/demo/confetti-1.webp", caption: "أحلى عيد ميلاد — تستاهلي أحلى سنة في حياتك", revealChar: "ف" },
+      { id: "p2", url: "/demo/confetti-2.webp", caption: "ضحكتنا سوا — كل تجمع بيكون أحلى بيكي", revealChar: "ر" },
+      { id: "p3", url: "/demo/confetti-3.webp", caption: "تحقيق الأحلام — ربنا يحقق كل أمنية في قلبك", revealChar: "ح" },
+      { id: "p4", url: "/demo/confetti-4.webp", caption: "دايماً منوّرة — هتفضلي أقرب أخت وصاحبة", revealChar: "ة" },
     ],
     payload: {
       letterTitle: "كل سنة وإنتِ بهجة الدنيا!",
@@ -202,10 +164,10 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
     scratchImageUrl: null,
     isDemo: true,
     photos: [
-      { id: "p1", url: lightSvgDataCard("#E8ECE0", "#D9DFCE", "#3D5B45", "#1F261E", "أيام الجامعة", "قهوة بين المحاضرات", "📚"), caption: "لسه فاكر الساندوتش المشترك قبل الامتحان", revealChar: "أ" },
-      { id: "p2", url: lightSvgDataCard("#EFECE1", "#DFD9C5", "#486B51", "#1F261E", "سفرية دهب", "أجمل 4 أيام", "🏕️"), caption: "الضحك اللي مابيطّلعش غير مع الصحاب الجدعان", revealChar: "خ" },
-      { id: "p3", url: lightSvgDataCard("#E3E9DF", "#D7DFD1", "#3D5B45", "#1F261E", "أخويا بجد", "دايماً في الضهر", "🤝"), caption: "مبروك التخرّج يا بطل — الخطوة الجاية أكبر", revealChar: "و" },
-      { id: "p4", url: lightSvgDataCard("#F0EDE2", "#E2DCC8", "#486B51", "#1F261E", "مكملين سوا", "مهما شغلتنا الدنيا", "☕"), caption: "الصحبة اللي بتكبر مع السنين", revealChar: "ة" },
+      { id: "p1", url: "/demo/friends-1.webp", caption: "أيام الجامعة — لسه فاكر قهوة بين المحاضرات", revealChar: "أ" },
+      { id: "p2", url: "/demo/friends-2.webp", caption: "سفرية دهب — الضحك اللي مابيطّلعش غير مع الصحاب الجدعان", revealChar: "خ" },
+      { id: "p3", url: "/demo/friends-3.webp", caption: "أخويا بجد — مبروك التخرّج يا بطل", revealChar: "و" },
+      { id: "p4", url: "/demo/friends-4.webp", caption: "مكملين سوا — الصحبة اللي بتكبر مع السنين", revealChar: "ة" },
     ],
     payload: {
       letterTitle: "لصاحبي وأخويا الجدع",
@@ -241,10 +203,10 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
     scratchImageUrl: null,
     isDemo: true,
     photos: [
-      { id: "p1", url: lightSvgDataCard("#F5ECDF", "#E8DAC5", "#7D5229", "#2C221B", "دعواتك لنا", "بركة البيت كله", "🌿"), caption: "كل خير في حياتنا بدعوة منك", revealChar: "ش" },
-      { id: "p2", url: lightSvgDataCard("#F2E7D8", "#E5D3BC", "#8C5D31", "#2C221B", "تعبك وصبرك", "دين لا يُردّ", "🤍"), caption: "عمرك ما اشتكيتي ودايماً بتضحكي لنا", revealChar: "ك" },
-      { id: "p3", url: lightSvgDataCard("#F7EFE3", "#EBDEC9", "#7D5229", "#2C221B", "حضن الأمان", "أحنّ قلب في الدنيا", "☀"), caption: "البيت بينوّر بصوتك وبس", revealChar: "ر" },
-      { id: "p4", url: lightSvgDataCard("#EFE4D4", "#E2D1B8", "#8C5D31", "#2C221B", "ربنا يحفظك", "لنا طول العمر", "💐"), caption: "كل سنة وإنتِ ست الكل", revealChar: "ا" },
+      { id: "p1", url: "/demo/parents-1.webp", caption: "دعواتك لنا — كل خير في حياتنا بدعوة منك", revealChar: "ش" },
+      { id: "p2", url: "/demo/parents-2.webp", caption: "تعبك وصبرك — عمرك ما اشتكيتي ودايماً بتضحكي لنا", revealChar: "ك" },
+      { id: "p3", url: "/demo/parents-3.webp", caption: "حضن الأمان — البيت بينوّر بصوتك وبس", revealChar: "ر" },
+      { id: "p4", url: "/demo/parents-4.webp", caption: "ربنا يحفظك — كل سنة وإنتِ ست الكل", revealChar: "ا" },
     ],
     payload: {
       letterTitle: "إلى أغلى إنسانة في حياتنا",
@@ -279,9 +241,9 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
     scratchImageUrl: null,
     isDemo: true,
     photos: [
-      { id: "p1", url: lightSvgDataCard("#E3ECF2", "#D3DFE9", "#355C7D", "#1B2A36", "بهدوء وصدق", "أعتذر عن خطئي", "🕊️"), caption: "زعلك عمره ما كان هيّن عندي", revealChar: "آ" },
-      { id: "p2", url: lightSvgDataCard("#E9F0F5", "#DAE5ED", "#466E8F", "#1B2A36", "صفحة جديدة", "أصفى وأهدى", "🌿"), caption: "اللي بيننا يستاهل فرصة أهدى", revealChar: "س" },
-      { id: "p3", url: lightSvgDataCard("#DFE8F0", "#CFDCE6", "#355C7D", "#1B2A36", "مستنيك", "لما تحبي نتكلم", "🤍"), caption: "من غير أي ضغط — وقتك يهمني", revealChar: "ف" },
+      { id: "p1", url: "/demo/apology-1.webp", caption: "بهدوء وصدق — زعلك عمره ما كان هيّن عندي", revealChar: "آ" },
+      { id: "p2", url: "/demo/apology-2.webp", caption: "صفحة جديدة — اللي بيننا يستاهل فرصة أهدى", revealChar: "س" },
+      { id: "p3", url: "/demo/apology-3.webp", caption: "مستنيك — من غير أي ضغط، وقتك يهمني", revealChar: "ف" },
     ],
     payload: {
       letterTitle: "كلمة من القلب بهدوء",
@@ -317,9 +279,9 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
     scratchImageUrl: null,
     isDemo: true,
     photos: [
-      { id: "p1", url: lightSvgDataCard("#E6F1FA", "#FDF2F5", "#4B799E", "#22303F", "أهلاً يا زين", "نوّرت دنيتنا", "☁️"), caption: "أول لحظة شفنا فيها عيونك", revealChar: "ن" },
-      { id: "p2", url: lightSvgDataCard("#EDF5FB", "#F6EEF4", "#638EB0", "#22303F", "خطوات صغيرة", "وأحلام كبيرة", "⭐"), caption: "ربنا يحفظك ويبارك لنا فيك", revealChar: "و" },
-      { id: "p3", url: lightSvgDataCard("#E4EFF8", "#FAF1F4", "#4B799E", "#22303F", "دعوة من القلب", "حياة مليانة خير", "🤍"), caption: "فرحتنا بيك مالهاش حدود", revealChar: "ر" },
+      { id: "p1", url: "/demo/baby-1.webp", caption: "أهلاً يا زين — أول لحظة شفنا فيها عيونك", revealChar: "ن" },
+      { id: "p2", url: "/demo/baby-2.webp", caption: "خطوات صغيرة — ربنا يحفظك ويبارك لنا فيك", revealChar: "و" },
+      { id: "p3", url: "/demo/baby-3.webp", caption: "دعوة من القلب — فرحتنا بيك مالهاش حدود", revealChar: "ر" },
     ],
     payload: {
       letterTitle: "أجمل خبر في حياتنا",
