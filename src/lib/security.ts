@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { APP_CONFIG, isProductionRuntime } from "./config";
+import { normalizeExternalSongUrl } from "./external-media";
 
 const UNLOCK_COOKIE_PREFIX = "fekra_unlock_";
 
@@ -145,27 +146,5 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
 }
 
 export function safeExternalUrl(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    const allowedHosts = [
-      "open.spotify.com",
-      "spotify.link",
-      "youtu.be",
-      "youtube.com",
-      "www.youtube.com",
-      "music.youtube.com",
-      "play.anghami.com",
-      "anghami.com",
-      "soundcloud.com",
-      "music.apple.com",
-    ];
-    if (!allowedHosts.includes(url.hostname.toLowerCase())) return null;
-    return url.toString();
-  } catch {
-    return null;
-  }
+  return normalizeExternalSongUrl(raw);
 }

@@ -750,15 +750,18 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                 />
 
                 <label className="block text-sm font-semibold">
-                  رابط أغنية خارجي اختياري (Spotify / YouTube)
+                  رابط أغنية من يوتيوب أو سبوتيفاي (اختياري — تشتغل داخل الهدية)
                   <input
                     type="url"
                     dir="ltr"
-                    placeholder="https://open.spotify.com/..."
+                    placeholder="https://youtu.be/... أو https://open.spotify.com/track/..."
                     value={draft.externalSongUrl}
                     onChange={(e) => update("externalSongUrl", e.target.value)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] px-4 text-sm outline-none"
+                    className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] px-4 text-sm outline-none focus:border-[var(--accent-primary)]"
                   />
+                  <span className="mt-1 block text-[11px] font-normal text-[var(--text-secondary)]">
+                    يدعم روابط يوتيوب (عادي / موبايل / Shorts) وسبوتيفاي وأنغامي.
+                  </span>
                 </label>
               </div>
 

@@ -10,6 +10,7 @@ import type { RecipientGiftView } from "@/lib/db/types";
 import { getTemplateById } from "@/lib/templates";
 import { CustomSelect } from "../ui/CustomSelect";
 import { AudioPlayer } from "./AudioPlayer";
+import { ExternalSongCard } from "./ExternalSongCard";
 import { FinalMessageOverlay } from "./FinalMessageOverlay";
 import { LiveCounter } from "./LiveCounter";
 import { ParticleField } from "./ParticleField";
@@ -158,8 +159,15 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                 subtitle="مقطوعة مرفقة مع هديتك"
                 kind="song"
                 theme={theme}
-                autoStartTrigger={audioAutoStart && !gift.voiceNoteUrl}
-                externalSongUrl={gift.payload.externalSongUrl}
+                autoStartTrigger={audioAutoStart && !gift.voiceNoteUrl && !gift.payload.externalSongUrl}
+              />
+            ) : null}
+
+            {gift.payload.externalSongUrl ? (
+              <ExternalSongCard
+                url={gift.payload.externalSongUrl}
+                theme={theme}
+                autoPlay={audioAutoStart && !gift.voiceNoteUrl && !gift.songUrl}
               />
             ) : null}
 
