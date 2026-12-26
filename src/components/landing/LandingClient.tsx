@@ -39,7 +39,7 @@ const HERO_DEMO = getTemplateById("crimson-seal");
 
 export function LandingClient() {
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | "all">("all");
-  const [sealCracked, setSealCracked] = useState(false);
+  const [sealCracked, setSealCracked] = useState(true);
 
   const visibleTemplates = getTemplatesByCategory(activeCategory);
   const promoActive = isFreePromoActive();
@@ -105,7 +105,9 @@ export function LandingClient() {
               style={{ background: HERO_DEMO.theme.gradientBackdrop }}
             >
               <p className="text-xs font-medium text-[#E4C8CF]">
-                جرّب تضغط على الختم الشمعي هنا 👇
+                {sealCracked
+                  ? "اضغط على الظرف لتجربة الفتح والإغلاق 👇"
+                  : "جرّب تضغط على الختم الشمعي هنا 👇"}
               </p>
 
               <button
@@ -118,13 +120,14 @@ export function LandingClient() {
                 <div className="absolute inset-0 z-0 rounded-2xl bg-[#4A1221] shadow-xl" />
 
                 <motion.div
+                  initial={false}
                   animate={sealCracked ? { y: -44, opacity: 1 } : { y: 4, opacity: 0 }}
                   transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                   className="paper-grain absolute inset-x-4 bottom-3 top-3 z-10 flex flex-col items-center justify-start rounded-xl border border-[#D9B16C]/50 bg-[#FBF4E9] px-4 pt-3.5 text-[#28141A] shadow-lg"
                 >
-                  <p className="font-display text-lg font-bold leading-snug">إليكِ يا مريم</p>
+                  <p className="font-display text-lg font-bold leading-snug">رسالة من القلب</p>
                   <p className="mt-1 max-w-[205px] text-[11px] leading-relaxed opacity-85">
-                    «مهما عدّت السنين، هتفضلي أجمل صدفة في حياتي…»
+                    «بعض اللحظات تستحق أن تُحفظ في ظرفٍ خاص للذكرى…»
                   </p>
                 </motion.div>
 
@@ -173,6 +176,7 @@ export function LandingClient() {
                 />
 
                 <motion.div
+                  initial={false}
                   animate={sealCracked ? { rotateX: -165 } : { rotateX: 0 }}
                   transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                   style={{
@@ -208,6 +212,7 @@ export function LandingClient() {
 
                 <div className="pointer-events-none absolute left-1/2 top-[56%] z-40 -translate-x-1/2 -translate-y-1/2">
                   <motion.div
+                    initial={false}
                     animate={sealCracked ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 }}
                     transition={{ duration: 0.25 }}
                   >
@@ -217,7 +222,7 @@ export function LandingClient() {
                         background: "radial-gradient(circle at 30% 25%, #8E1B31, #290710 140%)",
                       }}
                     >
-                      <span className="font-script text-sm text-[#FFF7EB]">ع · م</span>
+                      <Heart className="h-6 w-6 fill-current text-[#FFF7EB]" aria-hidden="true" />
                     </div>
                   </motion.div>
                 </div>
