@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { APP_CONFIG } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
+import { notifyAdminNewOrder } from "@/lib/notifications";
 import { createOrderSchema } from "@/lib/validation";
 
 export async function GET(request: Request) {
@@ -98,6 +99,17 @@ export async function POST(request: Request) {
       provider,
       senderRef: senderRef || null,
       receiptMediaId: media.id,
+    });
+
+    await notifyAdminNewOrder({
+      orderId: order.id,
+      senderName: gift.senderName,
+      recipientName: gift.recipientName,
+      templateId: gift.templateId,
+      amountEgp: order.amountEgp,
+      provider: order.provider,
+      senderRef: order.senderRef,
+      userEmail: session.email,
     });
 
     return NextResponse.json(

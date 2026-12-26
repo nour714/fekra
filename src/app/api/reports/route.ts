@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { APP_CONFIG } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
+import { notifyAdminNewReport } from "@/lib/notifications";
 import { getClientIp, hashClientIp, verifyTurnstileToken } from "@/lib/security";
 import { reportSchema } from "@/lib/validation";
 
@@ -34,6 +35,12 @@ export async function POST(request: Request) {
     reason: parsed.data.reason,
     note: parsed.data.note,
     ipHash,
+  });
+
+  await notifyAdminNewReport({
+    giftSenderName: gift.senderName,
+    reason: parsed.data.reason,
+    note: parsed.data.note,
   });
 
   return NextResponse.json({ ok: true }, { status: 201 });
