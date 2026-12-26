@@ -1,0 +1,362 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import {
+  ArrowLeft,
+  Clock,
+  Eye,
+  Heart,
+  Lock,
+  Mic,
+  QrCode,
+  Sparkles,
+  Wand2,
+} from "lucide-react";
+import { APP_CONFIG } from "@/lib/config";
+import {
+  CATEGORY_LABELS,
+  getTemplatesByCategory,
+  type TemplateCategory,
+  TEMPLATES,
+} from "@/lib/templates";
+
+const CATEGORIES: Array<TemplateCategory | "all"> = [
+  "all",
+  "couples",
+  "birthday",
+  "friends",
+  "parents",
+  "graduation",
+  "apology",
+  "baby",
+];
+
+const HERO_DEMO = TEMPLATES[0];
+
+export function LandingClient() {
+  const [activeCategory, setActiveCategory] = useState<TemplateCategory | "all">("all");
+  const [sealCracked, setSealCracked] = useState(false);
+
+  const visibleTemplates = getTemplatesByCategory(activeCategory);
+
+  return (
+    <main id="main-content">
+      {/* HERO — Thesis: Interactive wax-sealed envelope right above the fold */}
+      <section className="relative overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-canvas)] py-12 sm:py-20">
+        <div
+          className="pointer-events-none absolute -top-32 start-1/2 h-[420px] w-[420px] -translate-x-1/2 rounded-full opacity-20 blur-3xl"
+          style={{ background: "radial-gradient(circle, #8E1F3F 0%, transparent 70%)" }}
+          aria-hidden="true"
+        />
+
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12">
+          <div className="space-y-6 text-start lg:col-span-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-gold)]/40 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-gold-text)] shadow-2xs">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>مجاني بالكامل خلال الإطلاق التجريبي</span>
+            </div>
+
+            <h1 className="font-display text-4xl font-bold leading-[1.2] text-[var(--text-primary)] sm:text-5xl lg:text-6xl">
+              مش مجرّد رسالة…
+              <span className="mt-1 block text-[var(--accent-primary)]">
+                هدية تفاعلية تُفتح كالظرف وتُحفظ للذكرى.
+              </span>
+            </h1>
+
+            <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
+              اختار قالباً، خصّصه بصورك وصوتك وكلمة سر ومفاجأة خدش بمعاينة حية، وشارك رابطاً خاصاً أو QR Code على واتساب في دقيقتين — بدون أي انتظار أو شغل يدوي.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href="/create"
+                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 text-base font-bold text-white shadow-lg shadow-[#8e1f3f]/20 transition-all hover:-translate-y-0.5 hover:bg-[var(--accent-primary-hover)]"
+              >
+                <Wand2 className="h-5 w-5" aria-hidden="true" />
+                <span>اصنع هديتك مجاناً</span>
+              </Link>
+              <Link
+                href="/demo/crimson-seal"
+                className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white px-6 text-base font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)]"
+              >
+                <Eye className="h-5 w-5" aria-hidden="true" />
+                <span>جرّب الديمو الحي</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Interactive Hero Envelope Showcase */}
+          <div className="flex flex-col items-center lg:col-span-6">
+            <div
+              className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-[#642638] p-7 text-center text-[#FDF6F0] shadow-2xl sm:p-9"
+              style={{ background: HERO_DEMO.theme.gradientBackdrop }}
+            >
+              <p className="text-xs font-medium text-[#E4C8CF]">
+                جرّب تضغط على الختم الشمعي هنا 👇
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setSealCracked((prev) => !prev)}
+                aria-label={sealCracked ? "إعادة إغلاق الظرف التجريبي" : "فتح الظرف التجريبي"}
+                className="relative mx-auto mt-6 block h-48 w-full max-w-[300px] cursor-pointer rounded-2xl border-0 bg-transparent p-0"
+              >
+                <motion.div
+                  animate={sealCracked ? { y: -42, opacity: 1 } : { y: 0, opacity: 0.92 }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  className="paper-grain absolute inset-x-3 bottom-3 top-4 z-10 flex flex-col items-center justify-center rounded-xl border border-[#D9B16C]/50 bg-[#FBF4E9] p-4 text-[#28141A] shadow-lg"
+                >
+                  <p className="font-display text-lg font-bold">إليكِ يا مريم</p>
+                  <p className="mt-1 text-xs leading-relaxed opacity-85">
+                    «مهما عدّت السنين، هتفضلي أجمل صدفة في حياتي…»
+                  </p>
+                </motion.div>
+
+                <div className="absolute inset-0 z-0 rounded-2xl bg-[#4A1221] shadow-xl" />
+                <div
+                  className="absolute inset-0 z-20 rounded-2xl"
+                  style={{
+                    background: "linear-gradient(155deg, #4A1221 0%, #5C182A 100%)",
+                    clipPath: "polygon(0 38%, 50% 62%, 100% 38%, 100% 100%, 0 100%)",
+                  }}
+                />
+                <motion.div
+                  animate={sealCracked ? { rotateX: -165 } : { rotateX: 0 }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  style={{
+                    transformOrigin: "top center",
+                    background: "linear-gradient(180deg, #5C182A 0%, #4A1221 100%)",
+                    clipPath: "polygon(0 0, 100% 0, 50% 60%)",
+                    backfaceVisibility: "hidden",
+                  }}
+                  className="absolute inset-x-0 top-0 z-30 h-full rounded-t-2xl"
+                />
+                <motion.div
+                  animate={sealCracked ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 }}
+                  className="animate-seal-pulse absolute left-1/2 top-[53%] z-40 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#D9B16C] shadow-lg"
+                  style={{
+                    background: "radial-gradient(circle at 30% 25%, #8E1B31, #290710 140%)",
+                  }}
+                >
+                  <span className="font-script text-sm text-[#FFF7EB]">ع · م</span>
+                </motion.div>
+              </button>
+
+              <div className="mt-6 flex items-center justify-center gap-3">
+                <Link
+                  href="/demo/crimson-seal"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#C89B54] px-5 text-xs font-bold text-[#1D090F] transition-opacity hover:opacity-90"
+                >
+                  <span>شاهد التجربة كاملة</span>
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* TEMPLATES GALLERY */}
+      <section id="templates" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-display text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">
+              قوالب لكل مناسبة طول السنة
+            </h2>
+            <p className="mt-2 max-w-xl text-sm text-[var(--text-secondary)] sm:text-base">
+              مش للحب بس — أعياد ميلاد، أصدقاء، عيد الأم والأب، تخرّج، اعتذار، ومولود جديد. جرّب أي قالب حيّاً قبل ما تبدأ.
+            </p>
+          </div>
+        </div>
+
+        {/* Category Filter */}
+        <div
+          className="mb-8 flex gap-2 overflow-x-auto pb-2"
+          role="tablist"
+          aria-label="تصفية القوالب حسب المناسبة"
+        >
+          {CATEGORIES.map((cat) => {
+            const active = activeCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveCategory(cat)}
+                className={`min-h-[40px] shrink-0 rounded-full px-4 text-sm font-semibold transition-colors ${
+                  active
+                    ? "bg-[var(--surface-ink)] text-white"
+                    : "border border-[var(--border-subtle)] bg-white text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {CATEGORY_LABELS[cat]}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Cards Grid */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleTemplates.map((tpl) => (
+            <article
+              key={tpl.id}
+              className="group flex flex-col overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-white shadow-2xs transition-all hover:-translate-y-1 hover:shadow-xl"
+            >
+              {/* Visual Preview Header */}
+              <div
+                className="relative flex h-48 items-center justify-center p-5"
+                style={{ background: tpl.theme.gradientBackdrop }}
+              >
+                <span
+                  className="absolute start-3.5 top-3.5 rounded-full px-3 py-1 text-[11px] font-semibold backdrop-blur-sm"
+                  style={{
+                    backgroundColor: tpl.theme.surface + "d9",
+                    color: tpl.theme.text,
+                    border: `1px solid ${tpl.theme.surfaceBorder}`,
+                  }}
+                >
+                  {tpl.categoryLabelAr}
+                </span>
+
+                {/* Mini envelope badge */}
+                <div
+                  className="relative flex h-24 w-40 items-center justify-center rounded-xl border shadow-lg transition-transform duration-300 group-hover:scale-105"
+                  style={{
+                    backgroundColor: tpl.theme.envelopeBody,
+                    borderColor: tpl.theme.sealRim + "77",
+                  }}
+                >
+                  <div
+                    className="flex h-10 w-10 items-center justify-center rounded-full border-2 font-script text-sm text-[#FFF7EB] shadow"
+                    style={{
+                      backgroundColor: tpl.theme.sealColor,
+                      borderColor: tpl.theme.sealRim,
+                    }}
+                  >
+                    ف
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-1 flex-col p-5">
+                <h3 className="font-display text-2xl font-bold text-[var(--text-primary)]">
+                  {tpl.nameAr}
+                </h3>
+                <p className="mt-0.5 text-xs font-medium text-[var(--accent-gold-text)]">
+                  {tpl.taglineAr}
+                </p>
+                <p className="mt-2.5 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {tpl.descriptionAr}
+                </p>
+
+                <div className="mt-5 grid grid-cols-2 gap-2.5">
+                  <Link
+                    href={`/demo/${tpl.slug}`}
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-3 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
+                  >
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                    <span>معاينة حية</span>
+                  </Link>
+                  <Link
+                    href={`/create?template=${tpl.id}`}
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    <span>استخدم القالب</span>
+                  </Link>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* DIFFERENTIATORS */}
+      <section className="border-y border-[var(--border-subtle)] bg-[var(--surface-muted)]/55 py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="mb-10 max-w-2xl">
+            <h2 className="font-display text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">
+              تفاصيل صغيرة تصنع فرقاً كبيراً
+            </h2>
+            <p className="mt-2 text-sm text-[var(--text-secondary)] sm:text-base">
+              مصمّمة خصيصاً للموبايل وروابط واتساب — عشان اللحظة تشتغل صح من أول لمسة بدون أي أعطال.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              {
+                icon: Mic,
+                title: "رسالة صوتية بصوتك",
+                desc: "سجّل Voice Note مباشرة من موبايلك (متوافق مع iPhone وAndroid) ليسمعها مع فتح الهدية.",
+              },
+              {
+                icon: Clock,
+                title: "كبسولة زمنية حقيقية",
+                desc: "اقفل هديتك بتاريخ ووقت محدد — يظهر عدّ تنازلي أنيق ولا يُكشف المحتوى قبل اللحظة.",
+              },
+              {
+                icon: Lock,
+                title: "كلمة سر تحمي خصوصيتك",
+                desc: "حماية فعلية من السيرفر وروابط غير قابلة للتخمين، ومعاينة واتساب لا تسرّب الأسماء.",
+              },
+              {
+                icon: Heart,
+                title: "صياغة عربية مضبوطة النوع",
+                desc: "تغيير تلقائي بين (لكَ / لكِ / لكم) في كل أزرار ونصوص الهدية بدون أخطاء لغوية.",
+              },
+              {
+                icon: Sparkles,
+                title: "كارت خدش + حروف فوق الصور",
+                desc: "اخفِ وعداً أو مفاجأة تحت بطاقة تُكشط باللمس، واربط كل صورة بحرف يشكّل كلمة خاصة.",
+              },
+              {
+                icon: QrCode,
+                title: "رابط فوري وQR للطباعة",
+                desc: "فور النشر تحصل على رابط مباشر ورمز QR بصيغة PNG وSVG جاهز للطباعة أو المشاركة.",
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="rounded-3xl border border-[var(--border-subtle)] bg-white p-6"
+                >
+                  <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--accent-primary)]">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <h3 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* FINAL CTA */}
+      <section className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-20">
+        <h2 className="font-display text-3xl font-bold text-[var(--text-primary)] sm:text-5xl">
+          جاهز تفرح شخص غالي عليك النهاردة؟
+        </h2>
+        <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
+          التجربة مجانية تماماً خلال مرحلة الإطلاق على {APP_CONFIG.brandNameAr} — بدون بطاقة بنكية وبدون انتظار.
+        </p>
+        <Link
+          href="/create"
+          className="mt-7 inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-9 text-base font-bold text-white shadow-lg shadow-[#8e1f3f]/25 transition-transform hover:-translate-y-0.5 hover:bg-[var(--accent-primary-hover)]"
+        >
+          <Sparkles className="h-5 w-5" aria-hidden="true" />
+          <span>ابدأ هديتك الآن مجاناً</span>
+        </Link>
+      </section>
+    </main>
+  );
+}

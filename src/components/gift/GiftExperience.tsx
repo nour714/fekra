@@ -1,0 +1,319 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { Flag, Heart, Sparkles } from "lucide-react";
+import { APP_CONFIG } from "@/lib/config";
+import { getGenderedCopy } from "@/lib/copy-gender";
+import type { RecipientGiftView } from "@/lib/db/types";
+import { getTemplateById } from "@/lib/templates";
+import { AudioPlayer } from "./AudioPlayer";
+import { FinalMessageOverlay } from "./FinalMessageOverlay";
+import { LiveCounter } from "./LiveCounter";
+import { ParticleField } from "./ParticleField";
+import { PhotoGallery } from "./PhotoGallery";
+import { ScratchCard } from "./ScratchCard";
+import { TypewriterLetter } from "./TypewriterLetter";
+import { WaxEnvelope } from "./WaxEnvelope";
+
+interface GiftExperienceProps {
+  gift: RecipientGiftView;
+  previewMode?: boolean;
+}
+
+export function GiftExperience({ gift, previewMode = false }: GiftExperienceProps) {
+  const template = getTemplateById(gift.templateId);
+  const theme = template.theme;
+  const copy = getGenderedCopy(gift.senderGender, gift.recipientGender);
+
+  const [opened, setOpened] = useState(false);
+  const [audioAutoStart, setAudioAutoStart] = useState(false);
+  const [finalOpen, setFinalOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("inappropriate");
+  const [reportNote, setReportNote] = useState("");
+  const [reportSent, setReportSent] = useState(false);
+
+  const handleOpenEnvelope = () => {
+    setAudioAutoStart(true);
+    window.setTimeout(() => setOpened(true), 620);
+  };
+
+  const submitReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        giftToken: gift.publicToken,
+        reason: reportReason,
+        note: reportNote,
+      }),
+    });
+    if (res.ok) {
+      setReportSent(true);
+      setTimeout(() => {
+        setReportOpen(false);
+        setReportSent(false);
+        setReportNote("");
+      }, 1600);
+    }
+  };
+
+  return (
+    <div
+      className="relative min-h-[100dvh] w-full overflow-x-hidden"
+      style={{ background: theme.gradientBackdrop, color: theme.text }}
+    >
+      <ParticleField style={theme.particleStyle} color={theme.accent} />
+
+      {/* Always keep demo banner subtle at top when viewing /demo */}
+      {gift.isDemo && !previewMode ? (
+        <div
+          className="relative z-20 flex flex-wrap items-center justify-center gap-3 border-b px-4 py-2.5 text-xs backdrop-blur-md"
+          style={{
+            backgroundColor: theme.bg + "d9",
+            borderColor: theme.surfaceBorder,
+          }}
+        >
+          <span>هذه معاينة حيّة لقالب «{template.nameAr}»</span>
+          <Link
+            href={`/create?template=${template.id}`}
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-3.5 font-bold"
+            style={{ backgroundColor: theme.accent, color: theme.accentText }}
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>خصّص هذا القالب مجاناً</span>
+          </Link>
+        </div>
+      ) : null}
+
+      <main
+        id="main-content"
+        className={`relative z-10 mx-auto max-w-2xl px-4 ${
+          opened ? "py-10 sm:py-14" : "flex min-h-[calc(100dvh-48px)] items-center justify-center py-12"
+        }`}
+      >
+        {!opened ? (
+          <WaxEnvelope
+            theme={theme}
+            senderName={gift.senderName}
+            recipientName={gift.recipientName}
+            greetingLine={copy.envelopeGreeting(gift.recipientName)}
+            tapLabel={copy.tapToOpen}
+            onOpen={handleOpenEnvelope}
+            compact={previewMode}
+          />
+        ) : (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55 }}
+            className="space-y-7 sm:space-y-9"
+          >
+            <header className="space-y-2 text-center">
+              <p className="font-script text-xl" style={{ color: theme.accent }}>
+                {copy.forYouHeading}
+              </p>
+              <h1 className="font-display text-3xl font-bold sm:text-5xl">
+                {gift.recipientName}
+              </h1>
+              <p className="text-sm" style={{ color: theme.textMuted }}>
+                {copy.sentWith(gift.senderName)}
+              </p>
+            </header>
+
+            <TypewriterLetter
+              title={gift.payload.letterTitle || copy.typewriterTitle}
+              body={gift.payload.letterBody}
+              senderName={gift.senderName}
+              readAllLabel={copy.readAllLabel}
+              theme={theme}
+            />
+
+            {gift.payload.counterEnabled && gift.payload.counterDate ? (
+              <LiveCounter
+                dateIso={gift.payload.counterDate}
+                label={gift.payload.counterLabel}
+                theme={theme}
+              />
+            ) : null}
+
+            {gift.voiceNoteUrl ? (
+              <AudioPlayer
+                src={gift.voiceNoteUrl}
+                title={copy.voiceNoteLabel}
+                subtitle={`مسجّلة من ${gift.senderName}`}
+                kind="voice"
+                theme={theme}
+              />
+            ) : null}
+
+            {gift.songUrl ? (
+              <AudioPlayer
+                src={gift.songUrl}
+                title={gift.songTitle || "أغنيتنا"}
+                subtitle="مقطوعة مرفقة مع هديتك"
+                kind="song"
+                theme={theme}
+                autoStartTrigger={audioAutoStart && !gift.voiceNoteUrl}
+                externalSongUrl={gift.payload.externalSongUrl}
+              />
+            ) : null}
+
+            <PhotoGallery
+              photos={gift.photos}
+              title={copy.galleryTitle}
+              revealWord={gift.payload.revealWord}
+              theme={theme}
+            />
+
+            {gift.payload.scratchEnabled && (gift.payload.scratchText || gift.scratchImageUrl) ? (
+              <ScratchCard
+                title={gift.payload.scratchTitle || copy.scratchTitle}
+                hint={copy.scratchHint}
+                revealAria={copy.scratchRevealAria}
+                secretText={gift.payload.scratchText}
+                secretImageUrl={gift.scratchImageUrl}
+                theme={theme}
+              />
+            ) : null}
+
+            {gift.payload.finalEnabled && gift.payload.finalMessage ? (
+              <div className="pt-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => setFinalOpen(true)}
+                  className="inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-9 text-base font-bold shadow-xl transition-transform hover:scale-[1.03] active:scale-[0.98]"
+                  style={{
+                    backgroundColor: theme.sealColor,
+                    color: "#FFF7EB",
+                    border: `2px solid ${theme.sealRim}`,
+                  }}
+                >
+                  <Heart className="h-5 w-5 fill-current" aria-hidden="true" />
+                  <span>{gift.payload.finalTitle || copy.finalButtonLabel}</span>
+                </button>
+              </div>
+            ) : null}
+
+            {/* Viral Loop Footer */}
+            {gift.payload.showViralFooter !== false && !previewMode ? (
+              <footer
+                className="mt-12 rounded-3xl border px-5 py-5 text-center backdrop-blur-sm"
+                style={{
+                  backgroundColor: theme.surface + "cc",
+                  borderColor: theme.surfaceBorder,
+                }}
+              >
+                <p className="text-xs sm:text-sm" style={{ color: theme.textMuted }}>
+                  صُنعت بكل حب عبر{" "}
+                  <strong className="font-display text-base" style={{ color: theme.text }}>
+                    {APP_CONFIG.brandNameAr}
+                  </strong>
+                </p>
+                <Link
+                  href="/create?utm_source=gift_footer&utm_medium=referral"
+                  className="mt-3 inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-5 text-xs font-bold shadow-sm transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>اصنع هديتك التفاعلية مجاناً</span>
+                </Link>
+              </footer>
+            ) : null}
+
+            {!gift.isDemo && !previewMode ? (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setReportOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-xs opacity-60 hover:opacity-100"
+                  style={{ color: theme.textMuted }}
+                >
+                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>إبلاغ عن محتوى</span>
+                </button>
+              </div>
+            ) : null}
+          </motion.div>
+        )}
+      </main>
+
+      <FinalMessageOverlay
+        open={finalOpen}
+        onClose={() => setFinalOpen(false)}
+        title={gift.payload.finalTitle || copy.finalButtonLabel}
+        message={gift.payload.finalMessage}
+        reasons={gift.payload.reasons || []}
+        reasonsTitle={copy.reasonsTitle(gift.payload.reasons?.length || 0)}
+        showViralCta={gift.payload.showViralFooter !== false && !previewMode}
+        theme={theme}
+      />
+
+      {reportOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="إبلاغ عن محتوى"
+          onClick={() => setReportOpen(false)}
+        >
+          <form
+            onSubmit={submitReport}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-white p-6 text-[#18131A] shadow-2xl"
+          >
+            <h3 className="font-display text-2xl font-bold">إبلاغ عن محتوى</h3>
+            {reportSent ? (
+              <p className="mt-4 text-sm font-medium text-emerald-700">تم استلام بلاغك وسنراجعه فوراً. شكراً لك.</p>
+            ) : (
+              <>
+                <label className="mt-4 block text-sm font-medium">
+                  سبب البلاغ
+                  <select
+                    value={reportReason}
+                    onChange={(e) => setReportReason(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm"
+                  >
+                    <option value="inappropriate">محتوى غير لائق</option>
+                    <option value="harassment">إزعاج أو مضايقة</option>
+                    <option value="privacy">انتهاك خصوصية</option>
+                    <option value="spam">رسالة مزعجة</option>
+                    <option value="other">سبب آخر</option>
+                  </select>
+                </label>
+                <label className="mt-3 block text-sm font-medium">
+                  ملاحظة إضافية (اختياري)
+                  <textarea
+                    value={reportNote}
+                    onChange={(e) => setReportNote(e.target.value)}
+                    rows={3}
+                    maxLength={500}
+                    className="mt-1.5 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <div className="mt-4 flex gap-2">
+                  <button
+                    type="submit"
+                    className="flex-1 rounded-xl bg-[#8E1F3F] py-2.5 text-sm font-semibold text-white"
+                  >
+                    إرسال البلاغ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(false)}
+                    className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm"
+                  >
+                    إلغاء
+                  </button>
+                </div>
+              </>
+            )}
+          </form>
+        </div>
+      ) : null}
+    </div>
+  );
+}

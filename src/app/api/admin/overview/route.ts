@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireSession } from "@/lib/auth";
+import { dbRepo } from "@/lib/db";
+import { deleteMediaObjects } from "@/lib/storage";
+
+const adminActionSchema = z.object({
+  action: z.enum(["suspend_gift", "restore_gift", "delete_gift", "resolve_report"]),
+  giftId: z.string().uuid().optional(),
+  reportId: z.string().uuid().optional(),
+});
+
+export async function GET() {
+  try {
+    const session = await requireSession();
+    if (session.role !== "admin") {
+      return NextResponse.json({ error: "غير مصرّح" }, { status: 403 });
+    }
+    const overview = await dbRepo.getAdminOverview();
+    return NextResponse.json(overview);
+  } catch (err) {
+    if (err instanceof Error && err.message === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "يجب تسجيل الدخول" }, { status: 401 });
+    }
+    return NextResponse.json({ error: "تعذّر تحميل الإحصائيات" }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const session = await requireSession();
+    if (session.role !== "admin") {
+      return NextResponse.json({ error: "غير مصرّح" }, { status: 403 });
+    }
+    const body = await request.json().catch(() => null);
+    const parsed = adminActionSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });
+    }
+
+    const { action, giftId, reportId } = parsed.data;
+    if (action === "suspend_gift" && giftId) {
+      await dbRepo.updateGift(giftId, { status: "suspended" });
+    } else if (action === "restore_gift" && giftId) {
+      await dbRepo.updateGift(giftId, { status: "active" });
+    } else if (action === "delete_gift" && giftId) {
+      const keys = await dbRepo.deleteGiftHard(giftId);
+      await deleteMediaObjects(keys);
+    } else if (action === "resolve_report" && reportId) {
+      await dbRepo.updateReportStatus(reportId, "resolved");
+    } else {
+      return NextResponse.json({ error: "معاملات ناقصة" }, { status: 400 });
+    }
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    if (err instanceof Error && err.message === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "يجب تسجيل الدخول" }, { status: 401 });
+    }
+    return NextResponse.json({ error: "فشل تنفيذ الإجراء" }, { status: 500 });
+  }
+}

@@ -1,0 +1,80 @@
+import { NextResponse } from "next/server";
+import { APP_CONFIG, isProductionRuntime } from "@/lib/config";
+import { dbRepo } from "@/lib/db";
+import { isTimeCapsuleLocked } from "@/lib/gift-view";
+import {
+  createUnlockCookieValue,
+  getClientIp,
+  getUnlockCookieName,
+  hashClientIp,
+  verifySecretWord,
+} from "@/lib/security";
+import { unlockSchema } from "@/lib/validation";
+
+type RouteCtx = { params: Promise<{ token: string }> };
+
+export async function POST(request: Request, ctx: RouteCtx) {
+  const { token } = await ctx.params;
+  const gift = await dbRepo.getGiftByTokenOrSlug(token);
+  if (!gift || gift.status !== "active") {
+    return NextResponse.json({ error: "الهدية غير متاحة" }, { status: 404 });
+  }
+
+  if (isTimeCapsuleLocked(gift)) {
+    return NextResponse.json({ error: "الهدية ما زالت محفوظة في الكبسولة الزمنية" }, { status: 403 });
+  }
+
+  if (!gift.secretWordHash) {
+    return NextResponse.json({ ok: true });
+  }
+
+  const rawBody = await request.json().catch(() => null);
+  const parsed = unlockSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message || "اكتب كلمة السر" }, { status: 400 });
+  }
+
+  const ipHash = hashClientIp(getClientIp(request));
+  const sinceIso = new Date(
+    Date.now() - APP_CONFIG.quotas.passwordLockWindowMinutes * 60_000
+  ).toISOString();
+
+  const recentAttempts = await dbRepo.countRecentPasswordAttempts(gift.id, ipHash, sinceIso);
+  if (recentAttempts >= APP_CONFIG.quotas.maxPasswordAttempts) {
+    return NextResponse.json(
+      {
+        error: `تجاوزت عدد المحاولات المسموح. انتظر ${APP_CONFIG.quotas.passwordLockWindowMinutes} دقيقة وجرّب تاني.`,
+      },
+      { status: 429 }
+    );
+  }
+
+  const matched = verifySecretWord(parsed.data.secretWord, gift.secretWordHash);
+  if (!matched) {
+    await dbRepo.recordPasswordAttempt(gift.id, ipHash);
+    const remaining = Math.max(0, APP_CONFIG.quotas.maxPasswordAttempts - (recentAttempts + 1));
+    return NextResponse.json(
+      {
+        error:
+          remaining > 0
+            ? `كلمة السر غير صحيحة — متبقي ${remaining} محاولات`
+            : `كلمة السر غير صحيحة — حاول بعد ${APP_CONFIG.quotas.passwordLockWindowMinutes} دقيقة`,
+        remainingAttempts: remaining,
+      },
+      { status: 401 }
+    );
+  }
+
+  await dbRepo.clearPasswordAttempts(gift.id, ipHash);
+
+  const cookieVal = createUnlockCookieValue(gift.id, gift.secretWordHash);
+  const res = NextResponse.json({ ok: true });
+  res.cookies.set(getUnlockCookieName(gift.id), cookieVal, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isProductionRuntime(),
+    path: "/",
+    maxAge: APP_CONFIG.quotas.unlockSessionMaxAgeSec,
+  });
+  return res;
+}

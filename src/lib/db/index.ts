@@ -1,0 +1,696 @@
+import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import fs from "node:fs/promises";
+import path from "node:path";
+import {
+  allowLocalDevStore,
+  hasDatabaseUrl,
+  isProductionRuntime,
+} from "../config";
+import { generateUuid } from "../security";
+import type { GiftPayload } from "../validation";
+import * as schema from "./schema";
+import type {
+  GiftMediaRecord,
+  GiftRecord,
+  GiftStatus,
+  MediaKind,
+  PasswordAttemptRecord,
+  ReportRecord,
+  ReportStatus,
+} from "./types";
+
+const LOCAL_DB_PATH = path.resolve(process.cwd(), ".local-data", "db.json");
+
+interface LocalDbShape {
+  profiles: Array<{ id: string; email: string; role: "user" | "admin"; displayName: string | null; createdAt: string }>;
+  gifts: GiftRecord[];
+  media: GiftMediaRecord[];
+  attempts: PasswordAttemptRecord[];
+  reports: ReportRecord[];
+}
+
+let pgClient: ReturnType<typeof postgres> | null = null;
+let drizzleDb: ReturnType<typeof drizzle<typeof schema>> | null = null;
+
+function getPgDb() {
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not configured.");
+  }
+  if (!pgClient || !drizzleDb) {
+    pgClient = postgres(process.env.DATABASE_URL!, {
+      prepare: false,
+      max: 5,
+    });
+    drizzleDb = drizzle(pgClient, { schema });
+  }
+  return drizzleDb;
+}
+
+function shouldUseLocalStore(): boolean {
+  if (hasDatabaseUrl()) return false;
+  if (allowLocalDevStore() && !isProductionRuntime()) return true;
+  throw new Error("Database is not configured. Provide DATABASE_URL in environment variables.");
+}
+
+async function readLocalDb(): Promise<LocalDbShape> {
+  try {
+    const raw = await fs.readFile(LOCAL_DB_PATH, "utf-8");
+    const parsed = JSON.parse(raw) as Partial<LocalDbShape>;
+    return {
+      profiles: parsed.profiles ?? [],
+      gifts: parsed.gifts ?? [],
+      media: parsed.media ?? [],
+      attempts: parsed.attempts ?? [],
+      reports: parsed.reports ?? [],
+    };
+  } catch {
+    return { profiles: [], gifts: [], media: [], attempts: [], reports: [] };
+  }
+}
+
+async function writeLocalDb(data: LocalDbShape): Promise<void> {
+  await fs.mkdir(path.dirname(LOCAL_DB_PATH), { recursive: true });
+  const tmpPath = LOCAL_DB_PATH + ".tmp";
+  await fs.writeFile(tmpPath, JSON.stringify(data, null, 2), "utf-8");
+  await fs.rename(tmpPath, LOCAL_DB_PATH);
+}
+
+function mapGiftRow(row: typeof schema.gifts.$inferSelect): GiftRecord {
+  return {
+    id: row.id,
+    userId: row.userId,
+    templateId: row.templateId,
+    publicToken: row.publicToken,
+    customSlug: row.customSlug,
+    status: row.status as GiftStatus,
+    tier: row.tier as "free" | "basic" | "vip",
+    currency: row.currency,
+    locale: (row.locale as "ar" | "en") || "ar",
+    senderGender: row.senderGender as GiftRecord["senderGender"],
+    recipientGender: row.recipientGender as GiftRecord["recipientGender"],
+    senderName: row.senderName,
+    recipientName: row.recipientName,
+    publicPreviewTitle: row.publicPreviewTitle,
+    secretWordHash: row.secretWordHash,
+    secretWordHint: row.secretWordHint,
+    unlockAt: row.unlockAt ? row.unlockAt.toISOString() : null,
+    payload: row.payload as GiftPayload,
+    songRef: row.songRef,
+    viewCount: row.viewCount,
+    expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+    publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function mapMediaRow(row: typeof schema.giftMedia.$inferSelect): GiftMediaRecord {
+  return {
+    id: row.id,
+    giftId: row.giftId,
+    ownerId: row.ownerId,
+    kind: row.kind as MediaKind,
+    storageKey: row.storageKey,
+    mimeType: row.mimeType,
+    byteSize: row.byteSize,
+    durationSec: row.durationSec,
+    caption: row.caption,
+    revealChar: row.revealChar,
+    sortOrder: row.sortOrder,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export const dbRepo = {
+  async ensureProfile(userId: string, email: string, role: "user" | "admin"): Promise<void> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const idx = db.profiles.findIndex((p) => p.id === userId);
+      if (idx === -1) {
+        db.profiles.push({
+          id: userId,
+          email,
+          role,
+          displayName: email.split("@")[0] || "مستخدم",
+          createdAt: new Date().toISOString(),
+        });
+        await writeLocalDb(db);
+      }
+      return;
+    }
+    const db = getPgDb();
+    await db
+      .insert(schema.profiles)
+      .values({ id: userId, role, displayName: email.split("@")[0] || "مستخدم" })
+      .onConflictDoNothing();
+  },
+
+  async listGiftsByUser(userId: string): Promise<GiftRecord[]> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.gifts
+        .filter((g) => g.userId === userId && g.status !== "deleted")
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+    const db = getPgDb();
+    const rows = await db
+      .select()
+      .from(schema.gifts)
+      .where(and(eq(schema.gifts.userId, userId), sql`${schema.gifts.status} != 'deleted'`))
+      .orderBy(desc(schema.gifts.createdAt));
+    return rows.map(mapGiftRow);
+  },
+
+  async countActiveGiftsByUser(userId: string): Promise<number> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.gifts.filter((g) => g.userId === userId && g.status === "active").length;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.gifts)
+      .where(and(eq(schema.gifts.userId, userId), eq(schema.gifts.status, "active")));
+    return row?.count ?? 0;
+  },
+
+  async getGiftById(id: string): Promise<GiftRecord | null> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.gifts.find((g) => g.id === id) ?? null;
+    }
+    const db = getPgDb();
+    const [row] = await db.select().from(schema.gifts).where(eq(schema.gifts.id, id)).limit(1);
+    return row ? mapGiftRow(row) : null;
+  },
+
+  async getGiftByTokenOrSlug(tokenOrSlug: string): Promise<GiftRecord | null> {
+    const clean = tokenOrSlug.trim();
+    if (!clean) return null;
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return (
+        db.gifts.find(
+          (g) => g.publicToken === clean || (g.customSlug && g.customSlug === clean.toLowerCase())
+        ) ?? null
+      );
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select()
+      .from(schema.gifts)
+      .where(or(eq(schema.gifts.publicToken, clean), eq(schema.gifts.customSlug, clean.toLowerCase())))
+      .limit(1);
+    return row ? mapGiftRow(row) : null;
+  },
+
+  async isSlugTaken(slug: string): Promise<boolean> {
+    const normalized = slug.trim().toLowerCase();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.gifts.some((g) => g.customSlug === normalized && g.status !== "deleted");
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select({ id: schema.gifts.id })
+      .from(schema.gifts)
+      .where(and(eq(schema.gifts.customSlug, normalized), sql`${schema.gifts.status} != 'deleted'`))
+      .limit(1);
+    return Boolean(row);
+  },
+
+  async createGift(input: Omit<GiftRecord, "id" | "viewCount" | "createdAt" | "updatedAt">): Promise<GiftRecord> {
+    const now = new Date();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const record: GiftRecord = {
+        ...input,
+        id: generateUuid(),
+        viewCount: 0,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      };
+      db.gifts.push(record);
+      await writeLocalDb(db);
+      return record;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .insert(schema.gifts)
+      .values({
+        userId: input.userId,
+        templateId: input.templateId,
+        publicToken: input.publicToken,
+        customSlug: input.customSlug,
+        status: input.status,
+        tier: input.tier,
+        currency: input.currency,
+        locale: input.locale,
+        senderGender: input.senderGender,
+        recipientGender: input.recipientGender,
+        senderName: input.senderName,
+        recipientName: input.recipientName,
+        publicPreviewTitle: input.publicPreviewTitle,
+        secretWordHash: input.secretWordHash,
+        secretWordHint: input.secretWordHint,
+        unlockAt: input.unlockAt ? new Date(input.unlockAt) : null,
+        payload: input.payload,
+        songRef: input.songRef,
+        expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+        publishedAt: input.publishedAt ? new Date(input.publishedAt) : null,
+      })
+      .returning();
+    return mapGiftRow(row);
+  },
+
+  async updateGift(
+    id: string,
+    patch: Partial<
+      Omit<GiftRecord, "id" | "userId" | "publicToken" | "createdAt" | "updatedAt">
+    >
+  ): Promise<GiftRecord | null> {
+    const now = new Date();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const idx = db.gifts.findIndex((g) => g.id === id);
+      if (idx === -1) return null;
+      db.gifts[idx] = {
+        ...db.gifts[idx],
+        ...patch,
+        updatedAt: now.toISOString(),
+      };
+      await writeLocalDb(db);
+      return db.gifts[idx];
+    }
+    const db = getPgDb();
+    const updateValues: Partial<typeof schema.gifts.$inferInsert> = {
+      updatedAt: now,
+    };
+    if (patch.templateId !== undefined) updateValues.templateId = patch.templateId;
+    if (patch.customSlug !== undefined) updateValues.customSlug = patch.customSlug;
+    if (patch.status !== undefined) updateValues.status = patch.status;
+    if (patch.senderGender !== undefined) updateValues.senderGender = patch.senderGender;
+    if (patch.recipientGender !== undefined) updateValues.recipientGender = patch.recipientGender;
+    if (patch.senderName !== undefined) updateValues.senderName = patch.senderName;
+    if (patch.recipientName !== undefined) updateValues.recipientName = patch.recipientName;
+    if (patch.publicPreviewTitle !== undefined) updateValues.publicPreviewTitle = patch.publicPreviewTitle;
+    if (patch.secretWordHash !== undefined) updateValues.secretWordHash = patch.secretWordHash;
+    if (patch.secretWordHint !== undefined) updateValues.secretWordHint = patch.secretWordHint;
+    if (patch.unlockAt !== undefined) updateValues.unlockAt = patch.unlockAt ? new Date(patch.unlockAt) : null;
+    if (patch.payload !== undefined) updateValues.payload = patch.payload;
+    if (patch.songRef !== undefined) updateValues.songRef = patch.songRef;
+    if (patch.publishedAt !== undefined) updateValues.publishedAt = patch.publishedAt ? new Date(patch.publishedAt) : null;
+
+    const [row] = await db
+      .update(schema.gifts)
+      .set(updateValues)
+      .where(eq(schema.gifts.id, id))
+      .returning();
+    return row ? mapGiftRow(row) : null;
+  },
+
+  async incrementGiftViews(id: string): Promise<void> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const g = db.gifts.find((item) => item.id === id);
+      if (g) {
+        g.viewCount += 1;
+        await writeLocalDb(db);
+      }
+      return;
+    }
+    const db = getPgDb();
+    await db
+      .update(schema.gifts)
+      .set({ viewCount: sql`${schema.gifts.viewCount} + 1` })
+      .where(eq(schema.gifts.id, id));
+  },
+
+  async deleteGiftHard(id: string): Promise<string[]> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const storageKeys = db.media.filter((m) => m.giftId === id).map((m) => m.storageKey);
+      db.media = db.media.filter((m) => m.giftId !== id);
+      db.attempts = db.attempts.filter((a) => a.giftId !== id);
+      db.reports = db.reports.filter((r) => r.giftId !== id);
+      db.gifts = db.gifts.filter((g) => g.id !== id);
+      await writeLocalDb(db);
+      return storageKeys;
+    }
+    const db = getPgDb();
+    const mediaRows = await db
+      .select({ storageKey: schema.giftMedia.storageKey })
+      .from(schema.giftMedia)
+      .where(eq(schema.giftMedia.giftId, id));
+    await db.delete(schema.gifts).where(eq(schema.gifts.id, id));
+    return mediaRows.map((m) => m.storageKey);
+  },
+
+  // Media operations
+  async createMedia(input: Omit<GiftMediaRecord, "id" | "createdAt">): Promise<GiftMediaRecord> {
+    const now = new Date();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const rec: GiftMediaRecord = {
+        ...input,
+        id: generateUuid(),
+        createdAt: now.toISOString(),
+      };
+      db.media.push(rec);
+      await writeLocalDb(db);
+      return rec;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .insert(schema.giftMedia)
+      .values({
+        giftId: input.giftId,
+        ownerId: input.ownerId,
+        kind: input.kind,
+        storageKey: input.storageKey,
+        mimeType: input.mimeType,
+        byteSize: input.byteSize,
+        durationSec: input.durationSec,
+        caption: input.caption,
+        revealChar: input.revealChar,
+        sortOrder: input.sortOrder,
+      })
+      .returning();
+    return mapMediaRow(row);
+  },
+
+  async getMediaById(id: string): Promise<GiftMediaRecord | null> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.media.find((m) => m.id === id) ?? null;
+    }
+    const db = getPgDb();
+    const [row] = await db.select().from(schema.giftMedia).where(eq(schema.giftMedia.id, id)).limit(1);
+    return row ? mapMediaRow(row) : null;
+  },
+
+  async listMediaByGiftId(giftId: string): Promise<GiftMediaRecord[]> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.media.filter((m) => m.giftId === giftId).sort((a, b) => a.sortOrder - b.sortOrder);
+    }
+    const db = getPgDb();
+    const rows = await db
+      .select()
+      .from(schema.giftMedia)
+      .where(eq(schema.giftMedia.giftId, giftId))
+      .orderBy(schema.giftMedia.sortOrder);
+    return rows.map(mapMediaRow);
+  },
+
+  async countUploadsByUserSince(ownerId: string, sinceIso: string): Promise<number> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.media.filter((m) => m.ownerId === ownerId && m.createdAt >= sinceIso).length;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.giftMedia)
+      .where(and(eq(schema.giftMedia.ownerId, ownerId), gte(schema.giftMedia.createdAt, new Date(sinceIso))));
+    return row?.count ?? 0;
+  },
+
+  async attachMediaToGift(ownerId: string, giftId: string, mediaIds: string[]): Promise<void> {
+    if (mediaIds.length === 0) return;
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      db.media.forEach((m) => {
+        if (m.ownerId === ownerId && mediaIds.includes(m.id) && (m.giftId === null || m.giftId === giftId)) {
+          m.giftId = giftId;
+        }
+      });
+      await writeLocalDb(db);
+      return;
+    }
+    const db = getPgDb();
+    await db
+      .update(schema.giftMedia)
+      .set({ giftId })
+      .where(
+        and(
+          eq(schema.giftMedia.ownerId, ownerId),
+          inArray(schema.giftMedia.id, mediaIds),
+          or(isNull(schema.giftMedia.giftId), eq(schema.giftMedia.giftId, giftId))
+        )
+      );
+  },
+
+  async listOrphanMediaOlderThan(cutoffIso: string): Promise<GiftMediaRecord[]> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.media.filter((m) => m.giftId === null && m.createdAt < cutoffIso);
+    }
+    const db = getPgDb();
+    const rows = await db
+      .select()
+      .from(schema.giftMedia)
+      .where(and(isNull(schema.giftMedia.giftId), lt(schema.giftMedia.createdAt, new Date(cutoffIso))));
+    return rows.map(mapMediaRow);
+  },
+
+  async deleteMediaByIds(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      db.media = db.media.filter((m) => !ids.includes(m.id));
+      await writeLocalDb(db);
+      return;
+    }
+    const db = getPgDb();
+    await db.delete(schema.giftMedia).where(inArray(schema.giftMedia.id, ids));
+  },
+
+  // Rate limiting attempts
+  async countRecentPasswordAttempts(giftId: string, ipHash: string, sinceIso: string): Promise<number> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.attempts.filter(
+        (a) => a.giftId === giftId && a.ipHash === ipHash && a.attemptedAt >= sinceIso
+      ).length;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.passwordAttempts)
+      .where(
+        and(
+          eq(schema.passwordAttempts.giftId, giftId),
+          eq(schema.passwordAttempts.ipHash, ipHash),
+          gte(schema.passwordAttempts.attemptedAt, new Date(sinceIso))
+        )
+      );
+    return row?.count ?? 0;
+  },
+
+  async recordPasswordAttempt(giftId: string, ipHash: string): Promise<void> {
+    const now = new Date();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      db.attempts.push({ giftId, ipHash, attemptedAt: now.toISOString() });
+      await writeLocalDb(db);
+      return;
+    }
+    const db = getPgDb();
+    await db.insert(schema.passwordAttempts).values({ giftId, ipHash, attemptedAt: now });
+  },
+
+  async clearPasswordAttempts(giftId: string, ipHash: string): Promise<void> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      db.attempts = db.attempts.filter((a) => !(a.giftId === giftId && a.ipHash === ipHash));
+      await writeLocalDb(db);
+      return;
+    }
+    const db = getPgDb();
+    await db
+      .delete(schema.passwordAttempts)
+      .where(and(eq(schema.passwordAttempts.giftId, giftId), eq(schema.passwordAttempts.ipHash, ipHash)));
+  },
+
+  // Reports
+  async countRecentReportsByIp(ipHash: string, sinceIso: string): Promise<number> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.reports.filter((r) => r.ipHash === ipHash && r.createdAt >= sinceIso).length;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.reports)
+      .where(and(eq(schema.reports.ipHash, ipHash), gte(schema.reports.createdAt, new Date(sinceIso))));
+    return row?.count ?? 0;
+  },
+
+  async createReport(input: { giftId: string; reason: string; note: string; ipHash: string }): Promise<ReportRecord> {
+    const now = new Date();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const rec: ReportRecord = {
+        id: generateUuid(),
+        giftId: input.giftId,
+        reason: input.reason,
+        note: input.note || null,
+        status: "open",
+        ipHash: input.ipHash,
+        createdAt: now.toISOString(),
+      };
+      db.reports.push(rec);
+      await writeLocalDb(db);
+      return rec;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .insert(schema.reports)
+      .values({
+        giftId: input.giftId,
+        reason: input.reason,
+        note: input.note || null,
+        ipHash: input.ipHash,
+      })
+      .returning();
+    return {
+      id: row.id,
+      giftId: row.giftId,
+      reason: row.reason,
+      note: row.note,
+      status: row.status as ReportStatus,
+      ipHash: row.ipHash,
+      createdAt: row.createdAt.toISOString(),
+    };
+  },
+
+  async getAdminOverview(): Promise<{
+    totalGifts: number;
+    activeGifts: number;
+    suspendedGifts: number;
+    totalViews: number;
+    totalMediaBytes: number;
+    openReports: Array<ReportRecord & { giftToken: string; senderName: string }>;
+    recentGifts: Array<Pick<GiftRecord, "id" | "publicToken" | "templateId" | "status" | "senderName" | "recipientName" | "viewCount" | "createdAt">>;
+  }> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const nonDeleted = db.gifts.filter((g) => g.status !== "deleted");
+      const openReports = db.reports
+        .filter((r) => r.status === "open")
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map((r) => {
+          const g = db.gifts.find((item) => item.id === r.giftId);
+          return {
+            ...r,
+            giftToken: g?.publicToken || "",
+            senderName: g?.senderName || "",
+          };
+        });
+      return {
+        totalGifts: nonDeleted.length,
+        activeGifts: nonDeleted.filter((g) => g.status === "active").length,
+        suspendedGifts: nonDeleted.filter((g) => g.status === "suspended").length,
+        totalViews: nonDeleted.reduce((sum, g) => sum + g.viewCount, 0),
+        totalMediaBytes: db.media.reduce((sum, m) => sum + m.byteSize, 0),
+        openReports,
+        recentGifts: nonDeleted
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .slice(0, 20)
+          .map((g) => ({
+            id: g.id,
+            publicToken: g.publicToken,
+            templateId: g.templateId,
+            status: g.status,
+            senderName: g.senderName,
+            recipientName: g.recipientName,
+            viewCount: g.viewCount,
+            createdAt: g.createdAt,
+          })),
+      };
+    }
+
+    const db = getPgDb();
+    const [stats] = await db
+      .select({
+        totalGifts: sql<number>`count(*) filter (where status != 'deleted')::int`,
+        activeGifts: sql<number>`count(*) filter (where status = 'active')::int`,
+        suspendedGifts: sql<number>`count(*) filter (where status = 'suspended')::int`,
+        totalViews: sql<number>`coalesce(sum(view_count) filter (where status != 'deleted'), 0)::int`,
+      })
+      .from(schema.gifts);
+
+    const [mediaStats] = await db
+      .select({ totalBytes: sql<number>`coalesce(sum(byte_size), 0)::bigint` })
+      .from(schema.giftMedia);
+
+    const reportRows = await db
+      .select({
+        report: schema.reports,
+        giftToken: schema.gifts.publicToken,
+        senderName: schema.gifts.senderName,
+      })
+      .from(schema.reports)
+      .innerJoin(schema.gifts, eq(schema.reports.giftId, schema.gifts.id))
+      .where(eq(schema.reports.status, "open"))
+      .orderBy(desc(schema.reports.createdAt))
+      .limit(50);
+
+    const recentRows = await db
+      .select({
+        id: schema.gifts.id,
+        publicToken: schema.gifts.publicToken,
+        templateId: schema.gifts.templateId,
+        status: schema.gifts.status,
+        senderName: schema.gifts.senderName,
+        recipientName: schema.gifts.recipientName,
+        viewCount: schema.gifts.viewCount,
+        createdAt: schema.gifts.createdAt,
+      })
+      .from(schema.gifts)
+      .where(sql`${schema.gifts.status} != 'deleted'`)
+      .orderBy(desc(schema.gifts.createdAt))
+      .limit(20);
+
+    return {
+      totalGifts: stats?.totalGifts ?? 0,
+      activeGifts: stats?.activeGifts ?? 0,
+      suspendedGifts: stats?.suspendedGifts ?? 0,
+      totalViews: stats?.totalViews ?? 0,
+      totalMediaBytes: Number(mediaStats?.totalBytes ?? 0),
+      openReports: reportRows.map((r) => ({
+        id: r.report.id,
+        giftId: r.report.giftId,
+        reason: r.report.reason,
+        note: r.report.note,
+        status: r.report.status as ReportStatus,
+        ipHash: r.report.ipHash,
+        createdAt: r.report.createdAt.toISOString(),
+        giftToken: r.giftToken,
+        senderName: r.senderName,
+      })),
+      recentGifts: recentRows.map((g) => ({
+        ...g,
+        status: g.status as GiftStatus,
+        createdAt: g.createdAt.toISOString(),
+      })),
+    };
+  },
+
+  async updateReportStatus(reportId: string, status: ReportStatus): Promise<void> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const r = db.reports.find((item) => item.id === reportId);
+      if (r) {
+        r.status = status;
+        await writeLocalDb(db);
+      }
+      return;
+    }
+    const db = getPgDb();
+    await db.update(schema.reports).set({ status }).where(eq(schema.reports.id, reportId));
+  },
+};

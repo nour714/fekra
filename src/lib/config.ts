@@ -1,0 +1,93 @@
+export const APP_CONFIG = {
+  brandNameAr: process.env.NEXT_PUBLIC_BRAND_NAME_AR || "فكرة",
+  brandNameEn: process.env.NEXT_PUBLIC_BRAND_NAME_EN || "Fekra",
+  appUrl: (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, ""),
+  defaultTimezone: "Africa/Cairo",
+  betaMode: true,
+  quotas: {
+    maxActiveGiftsPerUser: 5,
+    maxPhotosPerGift: 10,
+    maxPhotoBytes: 1_500_000, // 1.5MB server cap (client targets <= 250KB WebP)
+    maxVoiceBytes: 2_500_000, // 2.5MB server cap
+    maxVoiceDurationSec: 90,
+    maxReasons: 100,
+    maxRevealWordChars: 8,
+    maxUploadsPerUserPerDay: 40,
+    maxPasswordAttempts: 5,
+    passwordLockWindowMinutes: 15,
+    unlockSessionMaxAgeSec: 60 * 60 * 2, // 2 hours
+    maxReportsPerIpPerHour: 10,
+  },
+  allowedImageMime: ["image/webp", "image/jpeg", "image/png"] as const,
+  allowedAudioMime: ["audio/mp4", "audio/webm", "audio/mpeg", "audio/x-m4a", "audio/aac"] as const,
+  reservedSlugs: [
+    "admin",
+    "api",
+    "auth",
+    "create",
+    "dashboard",
+    "demo",
+    "g",
+    "gift",
+    "gifts",
+    "help",
+    "login",
+    "privacy",
+    "pricing",
+    "terms",
+    "templates",
+    "static",
+    "assets",
+    "audio",
+  ],
+} as const;
+
+export function isProductionRuntime(): boolean {
+  return process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+}
+
+export function hasDatabaseUrl(): boolean {
+  return Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.startsWith("postgres"));
+}
+
+export function hasSupabaseConfig(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
+      !process.env.NEXT_PUBLIC_SUPABASE_URL.includes("your-project")
+  );
+}
+
+export function hasR2Config(): boolean {
+  return Boolean(
+    process.env.R2_ACCOUNT_ID &&
+      process.env.R2_ACCESS_KEY_ID &&
+      process.env.R2_SECRET_ACCESS_KEY &&
+      process.env.R2_BUCKET_NAME &&
+      !process.env.R2_ACCOUNT_ID.includes("your-")
+  );
+}
+
+export function allowLocalDevStore(): boolean {
+  return !isProductionRuntime() && process.env.ALLOW_LOCAL_DEV_STORE === "true";
+}
+
+export function allowLocalDevStorage(): boolean {
+  return !isProductionRuntime() && process.env.ALLOW_LOCAL_DEV_STORAGE === "true";
+}
+
+export function allowLocalDevAuth(): boolean {
+  return !isProductionRuntime() && process.env.ALLOW_LOCAL_DEV_AUTH === "true";
+}
+
+export function getAdminEmails(): string[] {
+  return (process.env.ADMIN_EMAILS || "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function isAdminEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return getAdminEmails().includes(email.trim().toLowerCase());
+}

@@ -1,0 +1,249 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Copy,
+  Edit3,
+  ExternalLink,
+  Eye,
+  Lock,
+  LogOut,
+  Plus,
+  QrCode,
+  Shield,
+  Trash2,
+} from "lucide-react";
+import { APP_CONFIG } from "@/lib/config";
+import { getTemplateById } from "@/lib/templates";
+import { QrModal } from "../ui/QrModal";
+
+export interface DashboardGiftItem {
+  id: string;
+  templateId: string;
+  publicToken: string;
+  customSlug: string | null;
+  status: string;
+  senderName: string;
+  recipientName: string;
+  hasSecretWord: boolean;
+  unlockAt: string | null;
+  viewCount: number;
+  createdAt: string;
+}
+
+interface DashboardClientProps {
+  initialGifts: DashboardGiftItem[];
+  userEmail: string;
+  isAdmin: boolean;
+}
+
+export function DashboardClient({ initialGifts, userEmail, isAdmin }: DashboardClientProps) {
+  const router = useRouter();
+  const [gifts, setGifts] = useState<DashboardGiftItem[]>(initialGifts);
+  const [qrGift, setQrGift] = useState<DashboardGiftItem | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const giftUrl = (g: DashboardGiftItem) => {
+    const origin = typeof window !== "undefined" ? window.location.origin : APP_CONFIG.appUrl;
+    return `${origin}/g/${g.customSlug || g.publicToken}`;
+  };
+
+  const handleCopy = async (g: DashboardGiftItem) => {
+    try {
+      await navigator.clipboard.writeText(giftUrl(g));
+      setCopiedId(g.id);
+      setTimeout(() => setCopiedId(null), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleDelete = async (g: DashboardGiftItem) => {
+    if (!window.confirm(`هل أنت متأكد من حذف هدية «${g.recipientName}» نهائياً؟ سيتم حذف الصور والصوت أيضاً.`)) {
+      return;
+    }
+    setDeletingId(g.id);
+    try {
+      const res = await fetch(`/api/gifts/${encodeURIComponent(g.id)}`, { method: "DELETE" });
+      if (res.ok) {
+        setGifts((prev) => prev.filter((item) => item.id !== g.id));
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/session", { method: "DELETE" });
+    router.push("/");
+    router.refresh();
+  };
+
+  return (
+    <main id="main-content" className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">
+            هداياي
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            <span dir="ltr">{userEmail}</span> · {gifts.length}/{APP_CONFIG.quotas.maxActiveGiftsPerUser} هدايا خلال البيتا
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin ? (
+            <Link
+              href="/admin"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white px-4 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
+            >
+              <Shield className="h-4 w-4 text-[var(--accent-primary)]" />
+              <span>لوحة الإشراف</span>
+            </Link>
+          ) : null}
+          <Link
+            href="/create"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-5 text-sm font-bold text-white hover:bg-[var(--accent-primary-hover)]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>هدية جديدة</span>
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white px-4 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>خروج</span>
+          </button>
+        </div>
+      </div>
+
+      {gifts.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-[var(--border-subtle)] bg-white px-6 py-16 text-center">
+          <h2 className="font-display text-2xl font-bold text-[var(--text-primary)]">
+            لم تصنع أي هدية بعد
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-[var(--text-secondary)]">
+            ابدأ بقالب جاهز وخصّصه برسالتك وصورك خلال دقيقتين — مجاناً تماماً.
+          </p>
+          <Link
+            href="/create"
+            className="mt-6 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 text-sm font-bold text-white hover:bg-[var(--accent-primary-hover)]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>اصنع أول هدية</span>
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {gifts.map((g) => {
+            const tpl = getTemplateById(g.templateId);
+            return (
+              <article
+                key={g.id}
+                className="flex flex-col overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-white shadow-2xs"
+              >
+                <div
+                  className="flex items-center justify-between px-5 py-4"
+                  style={{ background: tpl.theme.gradientBackdrop, color: tpl.theme.text }}
+                >
+                  <div>
+                    <p className="text-[11px] opacity-80">{tpl.nameAr}</p>
+                    <h2 className="font-display text-2xl font-bold">إلى {g.recipientName}</h2>
+                  </div>
+                  <span
+                    className="rounded-full px-3 py-1 text-[11px] font-semibold"
+                    style={{ backgroundColor: tpl.theme.surface + "d9", color: tpl.theme.text }}
+                  >
+                    {g.status === "active" ? "منشورة" : g.status === "suspended" ? "موقوفة" : "مسودة"}
+                  </span>
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)]">
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <Eye className="h-3.5 w-3.5" />
+                      {g.viewCount} مشاهدة
+                    </span>
+                    {g.hasSecretWord ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 font-medium text-[var(--text-primary)]">
+                        <Lock className="h-3 w-3" />
+                        محمية بكلمة سر
+                      </span>
+                    ) : null}
+                    {g.customSlug ? (
+                      <span className="rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 font-mono" dir="ltr">
+                        /g/{g.customSlug}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(g)}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--surface-ink)] px-3 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>{copiedId === g.id ? "تم النسخ" : "نسخ الرابط"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQrGift(g)}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                      <span>QR / واتساب</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 text-xs">
+                    <div className="flex items-center gap-3">
+                      <Link
+                        href={`/create?edit=${g.id}`}
+                        className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)] hover:underline"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        <span>تعديل</span>
+                      </Link>
+                      <Link
+                        href={`/g/${g.customSlug || g.publicToken}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)] hover:underline"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span>فتح</span>
+                      </Link>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={deletingId === g.id}
+                      onClick={() => handleDelete(g)}
+                      className="inline-flex items-center gap-1 font-semibold text-rose-700 hover:underline disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>{deletingId === g.id ? "جاري الحذف…" : "حذف"}</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <QrModal
+        open={Boolean(qrGift)}
+        onClose={() => setQrGift(null)}
+        url={qrGift ? giftUrl(qrGift) : ""}
+        title={qrGift ? `مشاركة هدية ${qrGift.recipientName}` : ""}
+        recipientName={qrGift?.recipientName}
+      />
+    </main>
+  );
+}

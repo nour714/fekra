@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+:root {
+  --surface-canvas: #faf8f5;
+  --surface-card: #ffffff;
+  --surface-muted: #f2eef1;
+  --surface-ink: #18131a;
+  --accent-primary: #8e1f3f;
+  --accent-primary-hover: #731833;
+  --accent-gold: #b58438;
+  --accent-gold-text: #7d5618;
+  --text-primary: #18131a;
+  --text-secondary: #5c515e;
+  --border-subtle: #e6dee4;
+}
+
+@theme inline {
+  --font-sans: var(--font-ibm-arabic), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-amiri), Georgia, serif;
+  --font-script: var(--font-aref-ruqaa), Georgia, serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+}
+
+body {
+  font-family: var(--font-ibm-arabic), system-ui, -apple-system, sans-serif;
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-amiri), Georgia, serif;
+}
+
+.font-script {
+  font-family: var(--font-aref-ruqaa), Georgia, serif;
+}
+
+.paper-grain {
+  background-image: radial-gradient(rgba(24, 19, 26, 0.03) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus visibility for WCAG 2.1 AA */
+:where(a, button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@keyframes floatUp {
+  0% {
+    transform: translateY(105vh) rotate(0deg) scale(0.8);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-15vh) rotate(24deg) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes gentlePulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+}
+
+.animate-float-particle {
+  animation-name: floatUp;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.animate-seal-pulse {
+  animation: gentlePulse 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-float-particle,
+  .animate-seal-pulse {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

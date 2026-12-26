@@ -1,0 +1,159 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { Heart, Sparkles, X } from "lucide-react";
+import { APP_CONFIG } from "@/lib/config";
+import type { TemplateThemeTokens } from "@/lib/templates";
+import { ParticleField } from "./ParticleField";
+
+interface FinalMessageOverlayProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  message: string;
+  reasons: string[];
+  reasonsTitle: string;
+  showViralCta: boolean;
+  theme: TemplateThemeTokens;
+}
+
+export function FinalMessageOverlay({
+  open,
+  onClose,
+  title,
+  message,
+  reasons,
+  reasonsTitle,
+  showViralCta,
+  theme,
+}: FinalMessageOverlayProps) {
+  const [showCtaCard, setShowCtaCard] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setShowCtaCard(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowCtaCard(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto px-4 py-8 sm:py-12"
+      style={{ background: theme.gradientBackdrop, color: theme.text }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="final-msg-heading"
+    >
+      <ParticleField style={theme.particleStyle} color={theme.accent} intense />
+
+      <div className="relative z-10 mx-auto max-w-xl">
+        <div className="mb-4 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="العودة إلى الهدية"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-sm"
+            style={{ borderColor: theme.surfaceBorder, backgroundColor: theme.surface + "cc", color: theme.text }}
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96, y: 12 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="paper-grain rounded-3xl border p-7 text-center shadow-2xl sm:p-10"
+          style={{
+            backgroundColor: theme.paperBg,
+            color: theme.paperText,
+            borderColor: theme.sealRim + "77",
+          }}
+        >
+          <div
+            className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full"
+            style={{ backgroundColor: theme.sealColor, color: "#FFF7EB" }}
+            aria-hidden="true"
+          >
+            <Heart className="h-7 w-7 fill-current" />
+          </div>
+          <h2 id="final-msg-heading" className="font-display text-3xl font-bold sm:text-4xl">
+            {title}
+          </h2>
+          <p className="mt-4 whitespace-pre-line font-display text-xl leading-[2] sm:text-2xl">
+            {message}
+          </p>
+        </motion.div>
+
+        {reasons.length > 0 ? (
+          <motion.section
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.25 }}
+            aria-label={reasonsTitle}
+            className="mt-6 rounded-3xl border p-6 shadow-xl"
+            style={{
+              backgroundColor: theme.surface + "ee",
+              borderColor: theme.surfaceBorder,
+            }}
+          >
+            <h3 className="mb-4 text-center font-display text-2xl font-bold" style={{ color: theme.accent }}>
+              {reasonsTitle}
+            </h3>
+            <ol className="space-y-2.5">
+              {reasons.map((reason, idx) => (
+                <li
+                  key={`${idx}-${reason.slice(0, 10)}`}
+                  className="flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm leading-relaxed sm:text-base"
+                  style={{
+                    backgroundColor: theme.bgSecondary,
+                    borderColor: theme.surfaceBorder,
+                  }}
+                >
+                  <span
+                    className="tabular-nums mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                    style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                  >
+                    {idx + 1}
+                  </span>
+                  <span>{reason}</span>
+                </li>
+              ))}
+            </ol>
+          </motion.section>
+        ) : null}
+
+        {showViralCta && showCtaCard ? (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-6 rounded-3xl border p-5 text-center backdrop-blur-md"
+            style={{
+              backgroundColor: theme.surface + "dd",
+              borderColor: theme.accent + "66",
+            }}
+          >
+            <p className="font-display text-xl font-bold">جاء دورك تصنع لحظة زي دي!</p>
+            <p className="mt-1 text-xs sm:text-sm" style={{ color: theme.textMuted }}>
+              اصنع هديتك التفاعلية على {APP_CONFIG.brandNameAr} مجاناً خلال دقيقتين
+            </p>
+            <Link
+              href="/create?utm_source=gift_final_card&utm_medium=referral"
+              className="mt-4 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-6 text-sm font-bold shadow-md transition-opacity hover:opacity-90"
+              style={{ backgroundColor: theme.accent, color: theme.accentText }}
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>اصنع هديتك مجاناً</span>
+            </Link>
+          </motion.div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

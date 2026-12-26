@@ -1,0 +1,62 @@
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { dbRepo } from "@/lib/db";
+import { isTimeCapsuleLocked } from "@/lib/gift-view";
+import { getUnlockCookieName, verifyUnlockCookieValue } from "@/lib/security";
+import { getMediaObject } from "@/lib/storage";
+
+type RouteCtx = { params: Promise<{ id: string }> };
+
+export async function GET(request: Request, ctx: RouteCtx) {
+  const { id } = await ctx.params;
+  const media = await dbRepo.getMediaById(id);
+  if (!media) {
+    return NextResponse.json({ error: "الملف غير موجود" }, { status: 404 });
+  }
+
+  const session = await getSession();
+  const isOwner = Boolean(session && (session.userId === media.ownerId || session.role === "admin"));
+
+  if (!isOwner) {
+    if (!media.giftId) {
+      return NextResponse.json({ error: "غير مصرّح" }, { status: 403 });
+    }
+    const gift = await dbRepo.getGiftById(media.giftId);
+    if (!gift || gift.status !== "active") {
+      return NextResponse.json({ error: "غير متاح" }, { status: 403 });
+    }
+    if (isTimeCapsuleLocked(gift)) {
+      return NextResponse.json({ error: "الهدية ما زالت مقفلة زمنياً" }, { status: 403 });
+    }
+    if (gift.secretWordHash) {
+      const cookieStore = await cookies();
+      const cookieVal = cookieStore.get(getUnlockCookieName(gift.id))?.value;
+      if (!verifyUnlockCookieValue(cookieVal, gift.id, gift.secretWordHash)) {
+        return NextResponse.json({ error: "مطلوب كلمة السر" }, { status: 403 });
+      }
+    }
+  }
+
+  const rangeHeader = request.headers.get("range");
+  const result = await getMediaObject(media.storageKey, rangeHeader, media.byteSize);
+  if (!result) {
+    return NextResponse.json({ error: "الملف غير موجود" }, { status: 404 });
+  }
+
+  const headers = new Headers();
+  headers.set("Content-Type", media.mimeType);
+  headers.set("Content-Length", String(result.contentLength));
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("Cache-Control", "private, max-age=300");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  if (result.contentRange) {
+    headers.set("Content-Range", result.contentRange);
+  }
+
+  return new NextResponse(result.body, {
+    status: result.status,
+    headers,
+  });
+}
