@@ -116,6 +116,7 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(initialIsLoggedIn);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [freePromoEligible, setFreePromoEligible] = useState<boolean>(() => isFreePromoActive());
 
   // Restore saved local draft or fetch existing gift in edit mode
@@ -205,13 +206,18 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
   useEffect(() => {
     fetch("/api/auth/session")
       .then((r) => r.json())
-      .then(async (d: { session?: unknown }) => {
+      .then(async (d: { session?: { role?: string } | null }) => {
         const authed = Boolean(d.session);
         setIsLoggedIn(authed);
+        setIsAdmin(d.session?.role === "admin");
         if (authed) {
           const gRes = await fetch("/api/gifts", { cache: "no-store" });
           if (gRes.ok) {
-            const gData = (await gRes.json()) as { pricing?: { freePromoEligible?: boolean } };
+            const gData = (await gRes.json()) as {
+              isAdmin?: boolean;
+              pricing?: { freePromoEligible?: boolean };
+            };
+            if (typeof gData.isAdmin === "boolean") setIsAdmin(gData.isAdmin);
             if (typeof gData.pricing?.freePromoEligible === "boolean") {
               setFreePromoEligible(gData.pricing.freePromoEligible);
             }
@@ -431,9 +437,11 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
             {editGiftId ? "تعديل الهدية" : "اصنع هديتك التفاعلية"}
           </h1>
           <p className="text-xs text-[var(--text-secondary)] sm:text-sm">
-            {freePromoEligible && !editGiftId
-              ? `أول هدية مجانية لفترة محدودة (بدل ${APP_CONFIG.pricing.templatePriceEgp} ج.م) — وتُحفظ مسودتك تلقائياً.`
-              : `سعر القالب ${APP_CONFIG.pricing.templatePriceEgp} ج.م (فودافون كاش أو انستا باي) — المعاينة الحية مجانية.`}
+            {isAdmin
+              ? "حساب الأدمن: إنشاء ونشر مفتوح بلا حد أقصى وبدون دفع."
+              : freePromoEligible && !editGiftId
+                ? `أول هدية مجانية لفترة محدودة (بدل ${APP_CONFIG.pricing.templatePriceEgp} ج.م) — وتُحفظ مسودتك تلقائياً.`
+                : `سعر القالب ${APP_CONFIG.pricing.templatePriceEgp} ج.م (فودافون كاش أو انستا باي) — المعاينة الحية مجانية.`}
           </p>
         </div>
 
@@ -887,9 +895,11 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                     ? "جاري الحفظ…"
                     : editGiftId
                       ? "حفظ التعديلات"
-                      : freePromoEligible
-                        ? `انشر هديتك مجاناً (بدل ${APP_CONFIG.pricing.templatePriceEgp} ج.م)`
-                        : `متابعة للدفع (${APP_CONFIG.pricing.templatePriceEgp} ج.م)`}
+                      : isAdmin
+                        ? "انشر الهدية مباشرة (أدمن)"
+                        : freePromoEligible
+                          ? `انشر هديتك مجاناً (بدل ${APP_CONFIG.pricing.templatePriceEgp} ج.م)`
+                          : `متابعة للدفع (${APP_CONFIG.pricing.templatePriceEgp} ج.م)`}
                 </span>
               </button>
             )}

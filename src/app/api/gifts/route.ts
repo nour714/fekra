@@ -20,14 +20,16 @@ export async function GET() {
       ...rest,
       hasSecretWord: Boolean(secretWordHash),
     }));
+    const isAdmin = session.role === "admin";
     const usedCount = await dbRepo.countUserPublishedOrPendingGifts(session.userId);
     return NextResponse.json({
       gifts: safeGifts,
+      isAdmin,
       pricing: {
         templatePriceEgp: APP_CONFIG.pricing.templatePriceEgp,
         freePromoActive: isFreePromoActive(),
         freePromoEndsAt: APP_CONFIG.pricing.freePromoEndsAt,
-        freePromoEligible: isGiftFreeForUser(usedCount),
+        freePromoEligible: isAdmin || isGiftFreeForUser(usedCount),
       },
     });
   } catch (err) {
@@ -60,11 +62,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "فشل التحقق الأمني، أعد المحاولة" }, { status: 400 });
     }
 
+    const isAdmin = session.role === "admin";
     const usedCount = await dbRepo.countUserPublishedOrPendingGifts(session.userId);
-    const qualifiesForFree = isGiftFreeForUser(usedCount);
+    const qualifiesForFree = isAdmin || isGiftFreeForUser(usedCount);
     const requiresPayment = data.status === "active" && !qualifiesForFree;
 
-    if (data.status === "active") {
+    if (data.status === "active" && !isAdmin) {
       const activeCount = await dbRepo.countActiveGiftsByUser(session.userId);
       if (activeCount >= APP_CONFIG.quotas.maxActiveGiftsPerUser) {
         return NextResponse.json(

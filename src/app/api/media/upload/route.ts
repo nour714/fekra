@@ -40,14 +40,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "فشل التحقق الأمني" }, { status: 400 });
     }
 
-    // Daily upload quota per account (protects free R2 budget)
-    const dayAgoIso = new Date(Date.now() - 86400_000).toISOString();
-    const recentUploads = await dbRepo.countUploadsByUserSince(session.userId, dayAgoIso);
-    if (recentUploads >= APP_CONFIG.quotas.maxUploadsPerUserPerDay) {
-      return NextResponse.json(
-        { error: "وصلت للحد اليومي لرفع الملفات. جرّب غداً." },
-        { status: 429 }
-      );
+    // Daily upload quota per account (admins bypass quota)
+    if (session.role !== "admin") {
+      const dayAgoIso = new Date(Date.now() - 86400_000).toISOString();
+      const recentUploads = await dbRepo.countUploadsByUserSince(session.userId, dayAgoIso);
+      if (recentUploads >= APP_CONFIG.quotas.maxUploadsPerUserPerDay) {
+        return NextResponse.json(
+          { error: "وصلت للحد اليومي لرفع الملفات. جرّب غداً." },
+          { status: 429 }
+        );
+      }
     }
 
     const normalizedMime = (file.type || "").toLowerCase().split(";")[0]?.trim() || "";

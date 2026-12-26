@@ -90,7 +90,10 @@ export function DashboardClient({ initialGifts, userEmail, isAdmin }: DashboardC
             هداياي
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            <span dir="ltr">{userEmail}</span> · {gifts.length}/{APP_CONFIG.quotas.maxActiveGiftsPerUser} هدايا خلال البيتا
+            <span dir="ltr">{userEmail}</span> ·{" "}
+            {isAdmin
+              ? `${gifts.length} هدية · صلاحية أدمن (بدون قيود)`
+              : `${gifts.length}/${APP_CONFIG.quotas.maxActiveGiftsPerUser} هدايا`}
           </p>
         </div>
 
