@@ -155,3 +155,20 @@ create index if not exists idx_reports_status_created on public.reports(status, 
 
 alter table public.reports enable row level security;
 -- No public policies; accessed solely from server via DATABASE_URL
+
+-- Seed built-in templates (required for gifts.template_id foreign key)
+insert into public.templates (id, slug, category, name_ar, theme_tokens, default_sections, is_active, sort_order)
+values
+  ('crimson-seal', 'crimson-seal', 'couples', 'ختم القُرمزي', '{}'::jsonb, '{}'::jsonb, true, 1),
+  ('lavender-night', 'lavender-night', 'couples', 'سماء اللافندر', '{}'::jsonb, '{}'::jsonb, true, 2),
+  ('confetti-pop', 'confetti-pop', 'birthday', 'بهجة', '{}'::jsonb, '{}'::jsonb, true, 3),
+  ('polaroid-friends', 'polaroid-friends', 'friends', 'ذكرياتنا', '{}'::jsonb, '{}'::jsonb, true, 4),
+  ('warm-linen', 'warm-linen', 'parents', 'امتنان', '{}'::jsonb, '{}'::jsonb, true, 5),
+  ('olive-branch', 'olive-branch', 'apology', 'غصن أبيض', '{}'::jsonb, '{}'::jsonb, true, 6),
+  ('baby-cloud', 'baby-cloud', 'baby', 'سحابة صغيرة', '{}'::jsonb, '{}'::jsonb, true, 7)
+on conflict (id) do update set
+  slug = excluded.slug,
+  category = excluded.category,
+  name_ar = excluded.name_ar,
+  is_active = excluded.is_active,
+  sort_order = excluded.sort_order;

@@ -68,6 +68,10 @@ export function hasR2Config(): boolean {
   );
 }
 
+export function hasVercelBlobConfig(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+}
+
 export function allowLocalDevStore(): boolean {
   return !isProductionRuntime() && process.env.ALLOW_LOCAL_DEV_STORE === "true";
 }

@@ -5,9 +5,15 @@ import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
 } from "@aws-sdk/client-s3";
+import { del as blobDel, get as blobGet, put as blobPut } from "@vercel/blob";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { allowLocalDevStorage, hasR2Config, isProductionRuntime } from "../config";
+import {
+  allowLocalDevStorage,
+  hasR2Config,
+  hasVercelBlobConfig,
+  isProductionRuntime,
+} from "../config";
 
 const LOCAL_STORAGE_ROOT = path.resolve(process.cwd(), ".local-data", "media");
 
@@ -36,6 +42,44 @@ function assertSafeKey(key: string): string {
     throw new Error("Invalid storage key.");
   }
   return cleaned;
+}
+
+function sliceBufferForRange(fileBuf: Buffer, rangeHeader: string | null): GetMediaResult {
+  const total = fileBuf.byteLength;
+  if (rangeHeader) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+    if (match) {
+      const start = match[1] ? Number(match[1]) : 0;
+      const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
+      if (start >= 0 && end >= start && start < total) {
+        const slice = fileBuf.subarray(start, end + 1);
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(slice));
+            controller.close();
+          },
+        });
+        return {
+          body: stream,
+          contentLength: slice.byteLength,
+          contentRange: `bytes ${start}-${end}/${total}`,
+          status: 206,
+        };
+      }
+    }
+  }
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(fileBuf));
+      controller.close();
+    },
+  });
+  return {
+    body: stream,
+    contentLength: total,
+    status: 200,
+  };
 }
 
 export interface PutMediaParams {
@@ -67,6 +111,16 @@ export async function putMediaObject(params: PutMediaParams): Promise<void> {
     return;
   }
 
+  if (hasVercelBlobConfig()) {
+    await blobPut(key, params.body, {
+      access: "private",
+      contentType: params.contentType,
+      addRandomSuffix: false,
+      allowOverwrite: true,
+    });
+    return;
+  }
+
   if (allowLocalDevStorage() && !isProductionRuntime()) {
     const fullPath = path.join(LOCAL_STORAGE_ROOT, key);
     await fs.mkdir(path.dirname(fullPath), { recursive: true });
@@ -74,7 +128,7 @@ export async function putMediaObject(params: PutMediaParams): Promise<void> {
     return;
   }
 
-  throw new Error("Storage is not configured. Provide Cloudflare R2 env vars.");
+  throw new Error("Storage is not configured. Configure Vercel Blob or Cloudflare R2.");
 }
 
 export async function getMediaObject(
@@ -111,51 +165,32 @@ export async function getMediaObject(
     }
   }
 
+  if (hasVercelBlobConfig()) {
+    const res = await blobGet(safeKey, { access: "private" });
+    if (!res || res.statusCode !== 200 || !res.stream) return null;
+    if (rangeHeader) {
+      // Media items are capped <= 2.5MB; buffering for exact HTTP 206 byte range guarantees iOS Safari audio seek
+      const arrayBuf = await new Response(res.stream).arrayBuffer();
+      return sliceBufferForRange(Buffer.from(arrayBuf), rangeHeader);
+    }
+    return {
+      body: res.stream as ReadableStream<Uint8Array>,
+      contentLength: res.blob.size ?? totalKnownSize ?? 0,
+      status: 200,
+    };
+  }
+
   if (allowLocalDevStorage() && !isProductionRuntime()) {
     const fullPath = path.join(LOCAL_STORAGE_ROOT, safeKey);
     try {
       const fileBuf = await fs.readFile(fullPath);
-      const total = fileBuf.byteLength;
-      if (rangeHeader) {
-        const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
-        if (match) {
-          const start = match[1] ? Number(match[1]) : 0;
-          const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
-          if (start >= 0 && end >= start && start < total) {
-            const slice = fileBuf.subarray(start, end + 1);
-            const stream = new ReadableStream<Uint8Array>({
-              start(controller) {
-                controller.enqueue(new Uint8Array(slice));
-                controller.close();
-              },
-            });
-            return {
-              body: stream,
-              contentLength: slice.byteLength,
-              contentRange: `bytes ${start}-${end}/${total}`,
-              status: 206,
-            };
-          }
-        }
-      }
-
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new Uint8Array(fileBuf));
-          controller.close();
-        },
-      });
-      return {
-        body: stream,
-        contentLength: total,
-        status: 200,
-      };
+      return sliceBufferForRange(fileBuf, rangeHeader);
     } catch {
       return null;
     }
   }
 
-  throw new Error("Storage is not configured. Provide Cloudflare R2 env vars.");
+  throw new Error("Storage is not configured. Configure Vercel Blob or Cloudflare R2.");
 }
 
 export async function deleteMediaObject(key: string): Promise<void> {
@@ -163,6 +198,11 @@ export async function deleteMediaObject(key: string): Promise<void> {
   if (hasR2Config()) {
     const { client, bucket } = getR2Client();
     await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: safeKey }));
+    return;
+  }
+
+  if (hasVercelBlobConfig()) {
+    await blobDel(safeKey);
     return;
   }
 
@@ -187,6 +227,11 @@ export async function deleteMediaObjects(keys: string[]): Promise<void> {
         },
       })
     );
+    return;
+  }
+
+  if (hasVercelBlobConfig()) {
+    await blobDel(safeKeys);
     return;
   }
 
