@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import { compressImageFile } from "@/lib/image-compress";
 
@@ -26,6 +26,7 @@ export function ImageUploader({
   onRequireAuth,
 }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -79,6 +80,28 @@ export function ImageUploader({
     }
   };
 
+  const handleDeletePhoto = async (mediaId: string) => {
+    if (deletingId) return;
+    setDeletingId(mediaId);
+    setError(null);
+
+    try {
+      const res = await fetch(`/api/media/${encodeURIComponent(mediaId)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok && res.status !== 404) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error || "تعذّر حذف الصورة من الخادم، جرّب مرة أخرى.");
+        return;
+      }
+      onChange(photos.filter((p) => p.mediaId !== mediaId));
+    } catch {
+      setError("تعذّر الاتصال بالخادم لحذف الصورة، جرّب مرة أخرى.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -107,40 +130,51 @@ export function ImageUploader({
 
       {photos.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {photos.map((photo, idx) => (
-            <div
-              key={photo.mediaId}
-              className="flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white p-3"
-            >
-              <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[var(--surface-muted)]">
-                <img
-                  src={photo.previewUrl}
-                  alt={`صورة ${idx + 1}`}
-                  className="h-full w-full object-cover"
+          {photos.map((photo, idx) => {
+            const isDeleting = deletingId === photo.mediaId;
+            return (
+              <div
+                key={photo.mediaId}
+                className={`flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white p-3 transition-opacity ${
+                  isDeleting ? "opacity-50" : ""
+                }`}
+              >
+                <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[var(--surface-muted)]">
+                  <img
+                    src={photo.previewUrl}
+                    alt={`صورة ${idx + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    disabled={Boolean(deletingId)}
+                    onClick={() => handleDeletePhoto(photo.mediaId)}
+                    aria-label={`حذف صورة ${idx + 1}`}
+                    className="absolute start-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white hover:bg-rose-700 disabled:opacity-60"
+                  >
+                    {isDeleting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  placeholder="تعليق قصير تحت الصورة (اختياري)"
+                  maxLength={180}
+                  value={photo.caption}
+                  disabled={isDeleting}
+                  onChange={(e) => {
+                    const next = [...photos];
+                    next[idx] = { ...next[idx], caption: e.target.value };
+                    onChange(next);
+                  }}
+                  className="min-h-[38px] rounded-xl border border-[var(--border-subtle)] px-3 text-xs outline-none focus:border-[var(--accent-primary)]"
                 />
-                <button
-                  type="button"
-                  onClick={() => onChange(photos.filter((p) => p.mediaId !== photo.mediaId))}
-                  aria-label={`حذف صورة ${idx + 1}`}
-                  className="absolute start-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white hover:bg-rose-700"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
               </div>
-              <input
-                type="text"
-                placeholder="تعليق قصير تحت الصورة (اختياري)"
-                maxLength={180}
-                value={photo.caption}
-                onChange={(e) => {
-                  const next = [...photos];
-                  next[idx] = { ...next[idx], caption: e.target.value };
-                  onChange(next);
-                }}
-                className="min-h-[38px] rounded-xl border border-[var(--border-subtle)] px-3 text-xs outline-none focus:border-[var(--accent-primary)]"
-              />
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : null}
 

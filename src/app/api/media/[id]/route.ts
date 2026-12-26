@@ -1,10 +1,11 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, requireSession } from "@/lib/auth";
 import { dbRepo } from "@/lib/db";
 import { isTimeCapsuleLocked } from "@/lib/gift-view";
+import { removeMediaIdFromPayload } from "@/lib/media-cleanup";
 import { getUnlockCookieName, verifyUnlockCookieValue } from "@/lib/security";
-import { getMediaObject } from "@/lib/storage";
+import { deleteMediaObjects, getMediaObject } from "@/lib/storage";
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
@@ -62,4 +63,50 @@ export async function GET(request: Request, ctx: RouteCtx) {
     status: result.status,
     headers,
   });
+}
+
+export async function DELETE(_request: Request, ctx: RouteCtx) {
+  try {
+    const session = await requireSession();
+    const { id } = await ctx.params;
+    const media = await dbRepo.getMediaById(id);
+
+    if (!media) {
+      return NextResponse.json({ error: "الملف غير موجود" }, { status: 404 });
+    }
+
+    if (media.ownerId !== session.userId && session.role !== "admin") {
+      return NextResponse.json({ error: "غير مصرّح لك بحذف هذا الملف" }, { status: 403 });
+    }
+
+    // Payment receipts are referenced by orders (ON DELETE RESTRICT) and kept for audit.
+    if (media.kind === "payment_receipt") {
+      return NextResponse.json(
+        { error: "لا يمكن حذف إيصال التحويل بعد إرساله" },
+        { status: 403 }
+      );
+    }
+
+    // If the media belongs to an already-saved gift, remove its reference from gift.payload immediately
+    // so there are never dangling media IDs even if the user closes the editor without saving.
+    if (media.giftId) {
+      const gift = await dbRepo.getGiftById(media.giftId);
+      if (gift) {
+        const cleaned = removeMediaIdFromPayload(gift.payload, media.id);
+        if (cleaned.changed) {
+          await dbRepo.updateGift(gift.id, { payload: cleaned.payload });
+        }
+      }
+    }
+
+    await dbRepo.deleteMediaByIds([media.id]);
+    await deleteMediaObjects([media.storageKey]);
+
+    return NextResponse.json({ ok: true, deletedId: media.id });
+  } catch (err) {
+    if (err instanceof Error && err.message === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "يجب تسجيل الدخول أولاً" }, { status: 401 });
+    }
+    return NextResponse.json({ error: "تعذّر حذف الملف" }, { status: 500 });
+  }
 }

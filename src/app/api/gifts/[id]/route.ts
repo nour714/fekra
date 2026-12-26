@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { dbRepo } from "@/lib/db";
+import { findRemovedGiftMedia } from "@/lib/media-cleanup";
 import { hashSecretWord, safeExternalUrl } from "@/lib/security";
 import { deleteMediaObjects } from "@/lib/storage";
 import { updateGiftSchema } from "@/lib/validation";
@@ -99,6 +100,9 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
     } else if (data.secretWord && data.secretWord.trim()) {
       patch.secretWordHash = hashSecretWord(data.secretWord.trim());
     }
+    let removedMediaIds: string[] = [];
+    let removedStorageKeys: string[] = [];
+
     if (data.payload !== undefined) {
       const sanitizedPayload = {
         ...data.payload,
@@ -109,12 +113,23 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
       sanitizedPayload.photos.forEach((p) => mediaIds.add(p.mediaId));
       if (sanitizedPayload.voiceNoteMediaId) mediaIds.add(sanitizedPayload.voiceNoteMediaId);
       if (sanitizedPayload.scratchImageMediaId) mediaIds.add(sanitizedPayload.scratchImageMediaId);
+
+      const currentlyAttached = await dbRepo.listMediaByGiftId(gift.id);
+      const removed = findRemovedGiftMedia(currentlyAttached, mediaIds);
+      removedMediaIds = removed.map((m) => m.id);
+      removedStorageKeys = removed.map((m) => m.storageKey);
+
       await dbRepo.attachMediaToGift(gift.userId, gift.id, Array.from(mediaIds));
     }
 
     const updated = await dbRepo.updateGift(gift.id, patch);
     if (!updated) {
       return NextResponse.json({ error: "تعذّر التحديث" }, { status: 500 });
+    }
+
+    if (removedMediaIds.length > 0) {
+      await dbRepo.deleteMediaByIds(removedMediaIds);
+      await deleteMediaObjects(removedStorageKeys);
     }
     const { secretWordHash, ...rest } = updated;
     return NextResponse.json({ gift: { ...rest, hasSecretWord: Boolean(secretWordHash) } });

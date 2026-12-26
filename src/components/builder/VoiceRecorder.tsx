@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square, Trash2, Upload } from "lucide-react";
+import { Loader2, Mic, Square, Trash2, Upload } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import { detectSupportedAudioMime } from "@/lib/image-compress";
 
@@ -25,6 +25,7 @@ export function VoiceRecorder({
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -136,6 +137,27 @@ export function VoiceRecorder({
     await uploadBlob(file, ext, 0);
   };
 
+  const handleClearVoice = async () => {
+    if (!uploadedMediaId || deleting) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/media/${encodeURIComponent(uploadedMediaId)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok && res.status !== 404) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error || "تعذّر حذف التسجيل الصوتي من الخادم.");
+        return;
+      }
+      onClear();
+    } catch {
+      setError("تعذّر الاتصال بالخادم لحذف التسجيل الصوتي.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-muted)]/50 p-4">
       <div className="flex items-center justify-between gap-2">
@@ -154,11 +176,16 @@ export function VoiceRecorder({
           <audio src={uploadedPreviewUrl} controls className="w-full" />
           <button
             type="button"
-            onClick={onClear}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 hover:underline"
+            disabled={deleting}
+            onClick={handleClearVoice}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 hover:underline disabled:opacity-60"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>حذف التسجيل الصوتي</span>
+            {deleting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="h-3.5 w-3.5" />
+            )}
+            <span>{deleting ? "جاري الحذف…" : "حذف التسجيل الصوتي"}</span>
           </button>
         </div>
       ) : (

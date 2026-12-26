@@ -70,7 +70,7 @@ export const createGiftSchema = z
     const cleanSecret = data.secretWord?.trim();
     if (cleanSlug && !cleanSecret) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["secretWord"],
         message: "كلمة السر إلزامية عند استخدام رابط مخصص لحماية خصوصية هديتك",
       });
@@ -79,7 +79,7 @@ export const createGiftSchema = z
       const dt = new Date(data.unlockAt);
       if (Number.isNaN(dt.getTime())) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["unlockAt"],
           message: "تاريخ فتح الكبسولة الزمنية غير صالح",
         });
