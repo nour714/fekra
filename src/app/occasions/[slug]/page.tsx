@@ -86,20 +86,34 @@ export default async function OccasionLandingPage({ params }: PageProps) {
         </nav>
 
         <section
-          className="overflow-hidden rounded-[2rem] border p-7 shadow-xl sm:p-10"
+          className="relative overflow-hidden rounded-[2rem] border shadow-xl"
           style={{
             background: tpl.theme.gradientBackdrop,
             color: tpl.theme.text,
             borderColor: tpl.theme.surfaceBorder,
           }}
         >
-          <span
-            className="inline-block rounded-full px-3.5 py-1 text-xs font-semibold"
-            style={{ backgroundColor: tpl.theme.surface + "d9", color: tpl.theme.accent }}
-          >
-            قالب مقترح: {tpl.nameAr}
-          </span>
-          <h1 className="mt-4 font-display text-3xl font-bold leading-tight sm:text-5xl">
+          <div className="relative h-48 w-full overflow-hidden sm:h-60">
+            <img
+              src={tpl.coverImage}
+              alt={tpl.coverAltAr}
+              width={960}
+              height={600}
+              className="h-full w-full object-cover"
+            />
+            <div
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-black/15 to-transparent"
+              aria-hidden="true"
+            />
+            <span
+              className="absolute bottom-4 start-6 inline-block rounded-full bg-[#18131A]/80 px-3.5 py-1 text-xs font-semibold text-white backdrop-blur-md"
+            >
+              قالب مقترح: {tpl.nameAr}
+            </span>
+          </div>
+
+          <div className="p-7 sm:p-10">
+          <h1 className="font-display text-3xl font-bold leading-tight sm:text-5xl">
             {occ.h1}
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed sm:text-base" style={{ color: tpl.theme.textMuted }}>
@@ -123,6 +137,7 @@ export default async function OccasionLandingPage({ params }: PageProps) {
               <Eye className="h-4 w-4" aria-hidden="true" />
               <span>جرّب الديمو الحي</span>
             </Link>
+          </div>
           </div>
         </section>
 

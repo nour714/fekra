@@ -151,17 +151,24 @@ export function DashboardClient({ initialGifts, userEmail, isAdmin }: DashboardC
                 className="flex flex-col overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-white shadow-2xs"
               >
                 <div
-                  className="flex items-center justify-between px-5 py-4"
-                  style={{ background: tpl.theme.gradientBackdrop, color: tpl.theme.text }}
+                  className="relative flex items-center justify-between overflow-hidden px-5 py-5"
+                  style={{ background: tpl.theme.gradientBackdrop, color: "#FFFFFF" }}
                 >
-                  <div>
-                    <p className="text-[11px] opacity-80">{tpl.nameAr}</p>
+                  <img
+                    src={tpl.coverImage}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
+                  />
+                  <div
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-l from-black/70 via-black/45 to-black/55"
+                    aria-hidden="true"
+                  />
+                  <div className="relative z-10">
+                    <p className="text-[11px] opacity-90">{tpl.nameAr}</p>
                     <h2 className="font-display text-2xl font-bold">إلى {g.recipientName}</h2>
                   </div>
-                  <span
-                    className="rounded-full px-3 py-1 text-[11px] font-semibold"
-                    style={{ backgroundColor: tpl.theme.surface + "d9", color: tpl.theme.text }}
-                  >
+                  <span className="relative z-10 rounded-full bg-black/55 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
                     {g.status === "active"
                       ? "منشورة"
                       : g.status === "pending_payment"

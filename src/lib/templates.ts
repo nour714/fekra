@@ -37,6 +37,8 @@ export interface TemplateDefinition {
   nameAr: string;
   taglineAr: string;
   descriptionAr: string;
+  coverImage: string;
+  coverAltAr: string;
   recommendedAudioId: string;
   defaultRevealWord: string;
   theme: TemplateThemeTokens;
@@ -67,6 +69,8 @@ export const TEMPLATES: TemplateDefinition[] = [
     nameAr: "ختم القُرمزي",
     taglineAr: "أحمر مخملي وختم شمعي ذهبي",
     descriptionAr: "تجربة رومانسية كلاسيكية بظرف مختوم بالشمع، عداد علاقة حي، معرض صور بحروف كشف، و100 سبب.",
+    coverImage: "/templates/crimson-seal.webp",
+    coverAltAr: "ظرف قطني كريمي بختم شمعي أحمر قرمزي فوق مخمل داكن وبتلات ورد",
     recommendedAudioId: "warm-piano",
     defaultRevealWord: "بحبك",
     defaultCounterLabel: "منذ أول يوم بدأنا فيه حكايتنا",
@@ -108,6 +112,8 @@ export const TEMPLATES: TemplateDefinition[] = [
     nameAr: "سماء اللافندر",
     taglineAr: "كحلي ليلي ونجوم هادئة",
     descriptionAr: "مناسب للخطوبة والذكرى السنوية والرسائل الليلية، بتصميم سماوي حالم مع كبسولة زمنية ورسالة صوتية.",
+    coverImage: "/templates/lavender-night.webp",
+    coverAltAr: "سماء ليلية كحلية مرصعة بالنجوم الذهبية مع ظرف لافندر ناعم",
     recommendedAudioId: "lavender-musicbox",
     defaultRevealWord: "سوا",
     defaultCounterLabel: "وقتنا سوا تحت نفس السماء",
@@ -148,6 +154,8 @@ export const TEMPLATES: TemplateDefinition[] = [
     nameAr: "بهجة",
     taglineAr: "كريمي دافئ وقصاصات احتفال",
     descriptionAr: "قالب أعياد الميلاد الحيوي بعدّاد عمر أو عدّ تنازلي لليوم المنتظر، كارت خدش للأمنية، وصور ذكريات.",
+    coverImage: "/templates/confetti-pop.webp",
+    coverAltAr: "تصميم احتفالي لعيد الميلاد بشرائط مرجانية وقصاصات ذهبية وشمعة احتفال",
     recommendedAudioId: "birthday-joy",
     defaultRevealWord: "فرحة",
     defaultCounterLabel: "من يوم ما نوّرت الدنيا",
@@ -188,6 +196,8 @@ export const TEMPLATES: TemplateDefinition[] = [
     nameAr: "ذكرياتنا",
     taglineAr: "ألبوم Polaroid وزيتوني دافئ",
     descriptionAr: "مصمم للأصدقاء وذكريات الجامعة والتخرّج والوداع، مع ألبوم صور بتعليقات ومواقف لا تُنسى.",
+    coverImage: "/templates/polaroid-friends.webp",
+    coverAltAr: "إطارات صور بولارويد مع كوب قهوة دافئ وأغصان زيتون فوق طاولة بيج مشمسة",
     recommendedAudioId: "friends-guitar",
     defaultRevealWord: "أخوة",
     defaultCounterLabel: "عُمر صداقتنا الحقيقية",
@@ -228,6 +238,8 @@ export const TEMPLATES: TemplateDefinition[] = [
     nameAr: "امتنان",
     taglineAr: "كتّان عاجي وخط واضح مريح",
     descriptionAr: "هدية دافئة لعيد الأم أو الأب أو الشكر، بتباين عالٍ ومريح للقراءة مع رسالة صوتية نابعة من القلب.",
+    coverImage: "/templates/warm-linen.webp",
+    coverAltAr: "ظرف ورقي يدوي مع زهور الياسمين وأغصان الكافور فوق قماش كتان عاجي مشمس",
     recommendedAudioId: "oud-breeze",
     defaultRevealWord: "شكراً",
     defaultCounterLabel: "من أول يوم وأنت سندي",
@@ -268,6 +280,8 @@ export const TEMPLATES: TemplateDefinition[] = [
     nameAr: "غصن أبيض",
     taglineAr: "أزرق رمادي هادئ لبداية صافية",
     descriptionAr: "طريقة صادقة وهادئة لتقول آسف/آسفة بدون ضغط، بمساحة للكلام الصافي ووعد مكتوب داخل كارت الخدش.",
+    coverImage: "/templates/olive-branch.webp",
+    coverAltAr: "رسالة قطنية بيضاء مربوطة بشريط رمادي بجانب غصن زيتون أخضر فوق كتان أزرق هادئ",
     recommendedAudioId: "soft-horizon",
     defaultRevealWord: "سامحني",
     defaultCounterLabel: "من يوم ما وحشتني ضحكتك",
@@ -308,6 +322,8 @@ export const TEMPLATES: TemplateDefinition[] = [
     nameAr: "سحابة صغيرة",
     taglineAr: "باستيل هادئ لاستقبال أجمل بداية",
     descriptionAr: "احتفالية ناعمة بقدوم مولود جديد، مع عداد عمر الطفل، صور أول لحظات، وأمنيات العائلة في صفحة تُحفظ للعمر.",
+    coverImage: "/templates/baby-cloud.webp",
+    coverAltAr: "بطانية مولود محبوكة بألوان باستيل سماوية وكريمية مع سحابة قطنية ونجمة خشبية",
     recommendedAudioId: "lavender-musicbox",
     defaultRevealWord: "نور",
     defaultCounterLabel: "عُمر صغيرنا منذ لحظة قدومه",

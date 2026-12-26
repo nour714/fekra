@@ -219,21 +219,29 @@ export function LandingClient() {
             >
               {/* Visual Preview Header */}
               <div
-                className="relative flex h-48 items-center justify-center p-5"
+                className="relative h-52 w-full overflow-hidden"
                 style={{ background: tpl.theme.gradientBackdrop }}
               >
+                <img
+                  src={tpl.coverImage}
+                  alt={tpl.coverAltAr}
+                  loading="lazy"
+                  width={960}
+                  height={600}
+                  className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                />
+                <div
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-black/25"
+                  aria-hidden="true"
+                />
+
                 <span
-                  className="absolute start-3.5 top-3.5 rounded-full px-3 py-1 text-[11px] font-semibold backdrop-blur-sm"
-                  style={{
-                    backgroundColor: tpl.theme.surface + "d9",
-                    color: tpl.theme.text,
-                    border: `1px solid ${tpl.theme.surfaceBorder}`,
-                  }}
+                  className="absolute start-3.5 top-3.5 rounded-full bg-[#18131A]/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md"
                 >
                   {tpl.categoryLabelAr}
                 </span>
 
-                <span className="absolute end-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#18131A] shadow-sm">
+                <span className="absolute end-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#18131A] shadow-sm backdrop-blur-sm">
                   {promoActive ? (
                     <>
                       <span className="line-through opacity-50">{priceEgp} ج.م</span>
@@ -244,23 +252,16 @@ export function LandingClient() {
                   )}
                 </span>
 
-                {/* Mini envelope badge */}
+                {/* Subtle template wax-seal emblem */}
                 <div
-                  className="relative flex h-24 w-40 items-center justify-center rounded-xl border shadow-lg transition-transform duration-300 group-hover:scale-105"
+                  className="absolute bottom-3 end-3.5 flex h-10 w-10 items-center justify-center rounded-full border-2 font-script text-sm text-[#FFF7EB] shadow-lg"
                   style={{
-                    backgroundColor: tpl.theme.envelopeBody,
-                    borderColor: tpl.theme.sealRim + "77",
+                    backgroundColor: tpl.theme.sealColor,
+                    borderColor: tpl.theme.sealRim,
                   }}
+                  aria-hidden="true"
                 >
-                  <div
-                    className="flex h-10 w-10 items-center justify-center rounded-full border-2 font-script text-sm text-[#FFF7EB] shadow"
-                    style={{
-                      backgroundColor: tpl.theme.sealColor,
-                      borderColor: tpl.theme.sealRim,
-                    }}
-                  >
-                    ف
-                  </div>
+                  ف
                 </div>
               </div>
 

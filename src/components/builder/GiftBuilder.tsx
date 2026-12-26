@@ -513,10 +513,16 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                         }`}
                       >
                         <span
-                          className="mb-2 h-8 w-full rounded-lg"
+                          className="relative mb-2 block aspect-[16/10] w-full overflow-hidden rounded-xl"
                           style={{ background: tpl.theme.gradientBackdrop }}
-                          aria-hidden="true"
-                        />
+                        >
+                          <img
+                            src={tpl.coverImage}
+                            alt={tpl.coverAltAr}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        </span>
                         <span className="font-display text-base font-bold text-[var(--text-primary)]">
                           {tpl.nameAr}
                         </span>
