@@ -8,6 +8,7 @@ import {
   Edit3,
   ExternalLink,
   Eye,
+  KeyRound,
   Lock,
   LogOut,
   Plus,
@@ -113,6 +114,13 @@ export function DashboardClient({ initialGifts, userEmail, isAdmin }: DashboardC
           >
             <Plus className="h-4 w-4" />
             <span>هدية جديدة</span>
+          </Link>
+          <Link
+            href="/auth/reset-password"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white px-3.5 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]"
+          >
+            <KeyRound className="h-4 w-4" />
+            <span>كلمة السر</span>
           </Link>
           <button
             type="button"
