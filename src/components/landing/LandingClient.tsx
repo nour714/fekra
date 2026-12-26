@@ -18,6 +18,7 @@ import { APP_CONFIG, isFreePromoActive } from "@/lib/config";
 import { HOME_FAQS, OCCASION_PAGES } from "@/lib/occasions-seo";
 import {
   CATEGORY_LABELS,
+  getTemplateById,
   getTemplatesByCategory,
   type TemplateCategory,
   TEMPLATES,
@@ -25,6 +26,7 @@ import {
 
 const CATEGORIES: Array<TemplateCategory | "all"> = [
   "all",
+  "newyear",
   "couples",
   "birthday",
   "friends",
@@ -34,7 +36,7 @@ const CATEGORIES: Array<TemplateCategory | "all"> = [
   "baby",
 ];
 
-const HERO_DEMO = TEMPLATES[0];
+const HERO_DEMO = getTemplateById("crimson-seal");
 
 export function LandingClient() {
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | "all">("all");

@@ -30,7 +30,7 @@ export const AUDIO_LIBRARY: AudioTrack[] = [
     moodAr: "حالم وناعم",
     durationSec: 24,
     src: "/audio/lavender-musicbox.mp3",
-    recommendedCategories: ["baby", "couples"],
+    recommendedCategories: ["baby", "couples", "newyear"],
   },
   {
     id: "birthday-joy",
@@ -38,7 +38,7 @@ export const AUDIO_LIBRARY: AudioTrack[] = [
     moodAr: "مبهج وخفيف",
     durationSec: 20,
     src: "/audio/birthday-joy.mp3",
-    recommendedCategories: ["birthday", "graduation"],
+    recommendedCategories: ["birthday", "graduation", "newyear"],
   },
   {
     id: "friends-guitar",

@@ -81,7 +81,11 @@ export function FinalMessageOverlay({
             style={{ backgroundColor: theme.sealColor, color: "#FFF7EB" }}
             aria-hidden="true"
           >
-            <Heart className="h-7 w-7 fill-current" />
+            {theme.particleStyle === "fireworks" ? (
+              <Sparkles className="h-7 w-7" />
+            ) : (
+              <Heart className="h-7 w-7 fill-current" />
+            )}
           </div>
           <h2 id="final-msg-heading" className="font-display text-3xl font-bold sm:text-4xl">
             {title}

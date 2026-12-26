@@ -1,4 +1,5 @@
 export type TemplateCategory =
+  | "newyear"
   | "couples"
   | "birthday"
   | "friends"
@@ -7,7 +8,7 @@ export type TemplateCategory =
   | "apology"
   | "baby";
 
-export type ParticleStyle = "hearts" | "stars" | "confetti" | "petals" | "sparkles" | "clouds";
+export type ParticleStyle = "hearts" | "stars" | "confetti" | "petals" | "sparkles" | "clouds" | "fireworks";
 
 export interface TemplateThemeTokens {
   mode: "dark" | "light";
@@ -51,6 +52,7 @@ export interface TemplateDefinition {
 
 export const CATEGORY_LABELS: Record<TemplateCategory | "all", string> = {
   all: "الكل",
+  newyear: "رأس السنة",
   couples: "حب وكابلز",
   birthday: "عيد ميلاد",
   friends: "أصدقاء",
@@ -61,6 +63,49 @@ export const CATEGORY_LABELS: Record<TemplateCategory | "all", string> = {
 };
 
 export const TEMPLATES: TemplateDefinition[] = [
+  {
+    id: "new-year-spark",
+    slug: "new-year-spark",
+    category: "newyear",
+    categoryLabelAr: "رأس السنة",
+    nameAr: "ليلة العام الجديد",
+    taglineAr: "كحلي منتصف الليل وذهب شامبانيا وبريق ألعاب نارية",
+    descriptionAr: "قالب احتفالي فاخر لرأس السنة بعدّاد حي لمنتصف الليل، كبسولة زمنية تفتح الساعة 12، كارت خدش لأمنية العام الجديد، وشرارات ذهبية.",
+    coverImage: "/templates/new-year-spark.webp",
+    coverAltAr: "ظرف قطني كريمي بختم شمعي ياقوتي وذهبي فوق مخمل كحلي ليلي مع غصن صنوبر ونجوم ذهبية وشرارة رأس السنة",
+    recommendedAudioId: "birthday-joy",
+    defaultRevealWord: "٢٠٢٧",
+    defaultCounterLabel: "العدّ التنازلي لبداية عامنا الجديد",
+    defaultScratchText: "أمنيتي ليك في العام الجديد: سنة كلها جبر خاطر ونجاح وسفرة حلوة سوا ✨🥂",
+    defaultFinalMessage: "كل سنة وأنتِ/أنتَ بألف خير — يا رب تكون السنة الجديدة بداية لأجمل أيام حياتك وتتحقق فيها كل أحلامك.",
+    sampleReasons: [
+      "لأن وجودك خلّى السنة اللي فاتت أهون وأجمل بكتير",
+      "على كل ضحكة وموقف حلو جمعنا خلال السنة",
+      "لأني متأكد إن العام الجديد هيكون مليان خير ليك",
+      "عشان نبدأ صفحة جديدة سوا بطاقة وأمل وحب",
+      "على كل مرة وقفت فيها جنبي وشجّعتني أكمل",
+    ],
+    theme: {
+      mode: "dark",
+      bg: "#09111E",
+      bgSecondary: "#101B2E",
+      surface: "#15233B",
+      surfaceBorder: "#6C562C",
+      text: "#FDF8EE",
+      textMuted: "#E2D5B8",
+      accent: "#E8C167",
+      accentText: "#120F08",
+      sealColor: "#A81D34",
+      sealRim: "#F3D37E",
+      envelopeBody: "#162642",
+      envelopeFlap: "#1E3256",
+      paperBg: "#FDF8EC",
+      paperText: "#1C1814",
+      particleStyle: "fireworks",
+      gradientBackdrop: "radial-gradient(circle at 82% 14%, #4D3716 0%, #111D33 44%, #070D17 100%)",
+    },
+    sortOrder: 0,
+  },
   {
     id: "crimson-seal",
     slug: "crimson-seal",
@@ -359,7 +404,11 @@ export const TEMPLATES: TemplateDefinition[] = [
 ];
 
 export function getTemplateById(id: string | null | undefined): TemplateDefinition {
-  return TEMPLATES.find((t) => t.id === id || t.slug === id) || TEMPLATES[0];
+  return (
+    TEMPLATES.find((t) => t.id === id || t.slug === id) ||
+    TEMPLATES.find((t) => t.id === "crimson-seal") ||
+    TEMPLATES[0]
+  );
 }
 
 export function getTemplatesByCategory(category: TemplateCategory | "all"): TemplateDefinition[] {

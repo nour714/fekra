@@ -9,7 +9,10 @@ const GLYPHS: Record<ParticleStyle, string[]> = {
   petals: ["❀", "✿", "·"],
   sparkles: ["✧", "✦", "·"],
   clouds: ["○", "✧", "☁"],
+  fireworks: ["✦", "✴", "✺", "✧", "★"],
 };
+
+const FIREWORK_PALETTE = ["#F3D37E", "#E8C167", "#FFF3CF", "#E88B5A", "#D94A64"];
 
 const SEEDS = [
   { left: 6, delay: 0, dur: 11, size: 15 },
@@ -47,8 +50,8 @@ export function ParticleField({
           style={{
             left: `${p.left}%`,
             fontSize: `${p.size}px`,
-            color,
-            opacity: intense ? 0.55 : 0.32,
+            color: style === "fireworks" ? FIREWORK_PALETTE[idx % FIREWORK_PALETTE.length] : color,
+            opacity: intense ? 0.62 : style === "fireworks" ? 0.44 : 0.32,
             animationDelay: `${p.delay}s`,
             animationDuration: `${intense ? p.dur * 0.72 : p.dur}s`,
           }}
