@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
-import { Mail, Sparkles } from "lucide-react";
+import { Mail } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
+import { BrandMark } from "@/components/ui/BrandLogo";
 
 interface AuthClientProps {
   supabaseEnabled: boolean;
@@ -73,8 +74,8 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
   return (
     <div className="mx-auto flex min-h-[75dvh] max-w-md items-center px-4 py-12">
       <div className="w-full rounded-3xl border border-[var(--border-subtle)] bg-white p-7 shadow-sm sm:p-9">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--accent-primary)]">
-          <Sparkles className="h-6 w-6" aria-hidden="true" />
+        <div className="mb-4 flex items-center">
+          <BrandMark size={52} />
         </div>
         <h1 className="font-display text-3xl font-bold text-[var(--text-primary)]">
           سجّل دخولك إلى {APP_CONFIG.brandNameAr}

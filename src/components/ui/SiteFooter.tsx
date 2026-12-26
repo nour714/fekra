@@ -1,18 +1,16 @@
 import Link from "next/link";
-import { APP_CONFIG } from "@/lib/config";
 import { OCCASION_PAGES } from "@/lib/occasions-seo";
+import { BrandLogo } from "./BrandLogo";
 
 export function SiteFooter() {
   return (
     <footer className="border-t border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 py-10">
       <div className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1.5">
-            <p className="font-display text-xl font-bold text-[var(--text-primary)]">
-              {APP_CONFIG.brandNameAr}
-            </p>
+          <div className="space-y-2.5">
+            <BrandLogo size="sm" showTagline={false} />
             <p className="max-w-md text-sm text-[var(--text-secondary)]">
-              هدايا رقمية تفاعلية تُصنع في دقيقتين وتُحفظ للذكرى — متاحة مجاناً خلال الإطلاق التجريبي.
+              هدايا رقمية تفاعلية تُصنع في دقيقتين وتُحفظ للذكرى.
             </p>
           </div>
 

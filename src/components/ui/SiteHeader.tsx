@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Sparkles, LayoutGrid } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
+import { BrandLogo } from "./BrandLogo";
 
 interface SiteHeaderProps {
   isLoggedIn?: boolean;
@@ -15,23 +16,10 @@ export function SiteHeader({ isLoggedIn = false }: SiteHeaderProps) {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-[var(--text-primary)] transition-opacity hover:opacity-85"
+          className="flex items-center transition-opacity hover:opacity-90"
           aria-label={`الصفحة الرئيسية - ${APP_CONFIG.brandNameAr}`}
         >
-          <span
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-primary)] font-script text-lg text-[#fdf6f0] shadow-sm ring-2 ring-[var(--accent-gold)]/60"
-            aria-hidden="true"
-          >
-            ف
-          </span>
-          <span className="flex flex-col leading-none">
-            <span className="font-display text-xl font-bold tracking-tight">
-              {APP_CONFIG.brandNameAr}
-            </span>
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-              هدايا تفاعلية
-            </span>
-          </span>
+          <BrandLogo size="sm" />
         </Link>
 
         <nav aria-label="التنقل الرئيسي" className="flex items-center gap-2 sm:gap-3">

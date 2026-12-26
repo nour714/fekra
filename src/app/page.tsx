@@ -17,6 +17,12 @@ export default async function HomePage() {
     name: `${APP_CONFIG.brandNameAr} (${APP_CONFIG.brandNameEn})`,
     url: APP_CONFIG.appUrl,
     inLanguage: "ar",
+    publisher: {
+      "@type": "Organization",
+      name: `${APP_CONFIG.brandNameAr} (${APP_CONFIG.brandNameEn})`,
+      url: APP_CONFIG.appUrl,
+      logo: `${APP_CONFIG.appUrl}/logo.svg`,
+    },
     description:
       "منصة عربية لصناعة الهدايا الرقمية التفاعلية ومشاركتها عبر رابط خاص وQR Code.",
   };

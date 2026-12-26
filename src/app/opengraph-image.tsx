@@ -31,24 +31,13 @@ export default function OpenGraphImage() {
             display: "flex",
           }}
         />
-        <div
-          style={{
-            width: "110px",
-            height: "110px",
-            borderRadius: "9999px",
-            background: "radial-gradient(circle at 30% 25%, #8E1B31, #340A15)",
-            border: "4px solid #D9B16C",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: 52,
-            fontWeight: 700,
-            color: "#FFF7EB",
-            marginBottom: "28px",
-          }}
-        >
-          F
-        </div>
+        <svg width="128" height="128" viewBox="0 0 64 64" fill="none" style={{ marginBottom: "24px" }}>
+          <circle cx="32" cy="32" r="26" fill="#8E1F3F" stroke="#D4A657" strokeWidth="2.2" />
+          <circle cx="32" cy="32" r="20.8" stroke="#F5DC9F" strokeOpacity="0.65" strokeWidth="1.2" />
+          <rect x="19.5" y="25" width="25" height="17" rx="3" fill="#FDF6F0" fillOpacity="0.14" stroke="#FDF6F0" strokeWidth="2" />
+          <path d="M21 27L32 35L43 27" stroke="#FDF6F0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M32 13.5L33.5 18.5L38.5 20L33.5 21.5L32 26.5L30.5 21.5L25.5 20L30.5 18.5Z" fill="#F5DC9F" />
+        </svg>
         <div
           style={{
             fontSize: 64,
