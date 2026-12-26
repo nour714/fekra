@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import { APP_CONFIG, isFreePromoActive } from "@/lib/config";
 import { HOME_FAQS, OCCASION_PAGES } from "@/lib/occasions-seo";
-import { PromoBanner } from "@/components/ui/PromoBanner";
 import {
   CATEGORY_LABELS,
   getTemplatesByCategory,
@@ -47,7 +46,6 @@ export function LandingClient() {
 
   return (
     <main id="main-content">
-      <PromoBanner />
       {/* HERO — Thesis: Interactive wax-sealed envelope right above the fold */}
       <section className="relative overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-canvas)] py-12 sm:py-20">
         <div

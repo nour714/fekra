@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth";
 import { APP_CONFIG } from "@/lib/config";
 import { HOME_FAQS } from "@/lib/occasions-seo";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { PromoBanner } from "@/components/ui/PromoBanner";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { LandingClient } from "@/components/landing/LandingClient";
@@ -60,6 +61,7 @@ export default async function HomePage() {
       <JsonLd data={websiteSchema} />
       <JsonLd data={webAppSchema} />
       <JsonLd data={faqSchema} />
+      <PromoBanner />
       <SiteHeader isLoggedIn={Boolean(session)} userEmail={session?.email} />
       <div className="flex-1">
         <LandingClient />

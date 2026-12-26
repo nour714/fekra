@@ -12,8 +12,8 @@ interface SiteHeaderProps {
 
 export function SiteHeader({ isLoggedIn = false }: SiteHeaderProps) {
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--surface-canvas)]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+    <header className="pointer-events-none sticky top-0 z-40 px-3 pt-2.5 sm:px-6 sm:pt-3">
+      <div className="pointer-events-auto mx-auto flex h-15 max-w-6xl items-center justify-between gap-2 rounded-full border border-[var(--border-subtle)] bg-white/88 px-3.5 shadow-lg shadow-[#18131a]/[0.06] backdrop-blur-md sm:h-16 sm:gap-3 sm:px-5">
         <Link
           href="/"
           className="flex items-center transition-opacity hover:opacity-90"
@@ -22,7 +22,7 @@ export function SiteHeader({ isLoggedIn = false }: SiteHeaderProps) {
           <BrandLogo size="sm" />
         </Link>
 
-        <nav aria-label="التنقل الرئيسي" className="flex items-center gap-2 sm:gap-3">
+        <nav aria-label="التنقل الرئيسي" className="flex items-center gap-1.5 sm:gap-2.5">
           <Link
             href="/#templates"
             className="hidden min-h-[40px] items-center rounded-full px-3.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] sm:inline-flex"
@@ -31,14 +31,14 @@ export function SiteHeader({ isLoggedIn = false }: SiteHeaderProps) {
           </Link>
           <Link
             href={isLoggedIn ? "/dashboard" : "/auth"}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)] sm:px-3.5"
           >
             <LayoutGrid className="h-4 w-4" aria-hidden="true" />
             <span>{isLoggedIn ? "هداياي" : "دخول"}</span>
           </Link>
           <Link
             href="/create"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--accent-primary-hover)]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[var(--accent-primary-hover)] sm:px-4 sm:text-sm"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             <span>اصنع هديتك</span>
