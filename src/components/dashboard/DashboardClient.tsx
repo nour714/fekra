@@ -159,7 +159,13 @@ export function DashboardClient({ initialGifts, userEmail, isAdmin }: DashboardC
                     className="rounded-full px-3 py-1 text-[11px] font-semibold"
                     style={{ backgroundColor: tpl.theme.surface + "d9", color: tpl.theme.text }}
                   >
-                    {g.status === "active" ? "منشورة" : g.status === "suspended" ? "موقوفة" : "مسودة"}
+                    {g.status === "active"
+                      ? "منشورة"
+                      : g.status === "pending_payment"
+                        ? "بانتظار الدفع"
+                        : g.status === "suspended"
+                          ? "موقوفة"
+                          : "مسودة"}
                   </span>
                 </div>
 
@@ -182,24 +188,33 @@ export function DashboardClient({ initialGifts, userEmail, isAdmin }: DashboardC
                     ) : null}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(g)}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--surface-ink)] px-3 text-xs font-semibold text-white hover:opacity-90"
+                  {g.status === "pending_payment" ? (
+                    <Link
+                      href={`/checkout/${g.id}`}
+                      className="inline-flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-bold text-white hover:bg-[var(--accent-primary-hover)]"
                     >
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>{copiedId === g.id ? "تم النسخ" : "نسخ الرابط"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setQrGift(g)}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
-                    >
-                      <QrCode className="h-3.5 w-3.5" />
-                      <span>QR / واتساب</span>
-                    </button>
-                  </div>
+                      استكمال التحويل / حالة الإيصال ({APP_CONFIG.pricing.templatePriceEgp} ج.م)
+                    </Link>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(g)}
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--surface-ink)] px-3 text-xs font-semibold text-white hover:opacity-90"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>{copiedId === g.id ? "تم النسخ" : "نسخ الرابط"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQrGift(g)}
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        <span>QR / واتساب</span>
+                      </button>
+                    </div>
+                  )}
 
                   <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 text-xs">
                     <div className="flex items-center gap-3">

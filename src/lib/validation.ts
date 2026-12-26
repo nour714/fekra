@@ -114,6 +114,13 @@ export const reportSchema = z.object({
   turnstileToken: z.string().optional().nullable(),
 });
 
+export const createOrderSchema = z.object({
+  giftId: z.string().uuid("معرّف الهدية غير صالح"),
+  provider: z.enum(["vodafone_cash", "instapay"]),
+  receiptMediaId: z.string().uuid("يرجى رفع صورة إيصال التحويل أولاً"),
+  senderRef: z.string().trim().max(80).optional().default(""),
+});
+
 export function verifyMagicBytes(bytes: Uint8Array, mime: string): boolean {
   if (bytes.length < 12) return false;
   const startsWith = (sig: number[], offset = 0) =>

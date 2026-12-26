@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, PauseCircle, Trash2 } from "lucide-react";
+import { CheckCircle2, PauseCircle, Receipt, Trash2, XCircle } from "lucide-react";
 
 interface AdminOverview {
   totalGifts: number;
@@ -9,6 +9,18 @@ interface AdminOverview {
   suspendedGifts: number;
   totalViews: number;
   totalMediaBytes: number;
+  pendingOrders: Array<{
+    id: string;
+    giftId: string;
+    giftToken: string;
+    senderName: string;
+    recipientName: string;
+    amountEgp: number;
+    provider: "vodafone_cash" | "instapay";
+    senderRef: string | null;
+    receiptUrl: string;
+    createdAt: string;
+  }>;
   openReports: Array<{
     id: string;
     giftId: string;
@@ -33,6 +45,7 @@ interface AdminOverview {
 export function AdminClient() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = async () => {
     const res = await fetch("/api/admin/overview", { cache: "no-store" });
@@ -47,13 +60,25 @@ export function AdminClient() {
     void load();
   }, []);
 
-  const runAction = async (payload: { action: string; giftId?: string; reportId?: string }) => {
-    const res = await fetch("/api/admin/overview", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) await load();
+  const runAction = async (payload: {
+    action: string;
+    giftId?: string;
+    reportId?: string;
+    orderId?: string;
+    adminNote?: string;
+  }) => {
+    const key = payload.orderId || payload.giftId || payload.reportId || "";
+    setBusyId(key);
+    try {
+      const res = await fetch("/api/admin/overview", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) await load();
+    } finally {
+      setBusyId(null);
+    }
   };
 
   if (error) {
@@ -68,13 +93,15 @@ export function AdminClient() {
   return (
     <main id="main-content" className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
       <div>
-        <h1 className="font-display text-3xl font-bold">لوحة الإشراف</h1>
-        <p className="text-sm text-[var(--text-secondary)]">مراقبة الاستخدام المجاني ومراجعة البلاغات.</p>
+        <h1 className="font-display text-3xl font-bold">لوحة الإشراف وتأكيد التحويلات</h1>
+        <p className="text-sm text-[var(--text-secondary)]">
+          مراجعة إيصالات فودافون كاش وانستا باي وتفعيل الهدايا ومراقبة البلاغات.
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "إجمالي الهدايا", value: data.totalGifts },
+          { label: "طلبات بانتظار التأكيد", value: data.pendingOrders.length },
           { label: "هدايا نشطة", value: data.activeGifts },
           { label: "إجمالي المشاهدات", value: data.totalViews },
           { label: "مساحة الوسائط", value: `${mediaMb} MB` },
@@ -85,6 +112,87 @@ export function AdminClient() {
           </div>
         ))}
       </div>
+
+      {/* Pending Payment Receipts */}
+      <section className="rounded-3xl border border-[var(--border-subtle)] bg-white p-6">
+        <div className="mb-4 flex items-center gap-2">
+          <Receipt className="h-5 w-5 text-[var(--accent-primary)]" />
+          <h2 className="font-display text-2xl font-bold">
+            طلبات التحويل قيد المراجعة ({data.pendingOrders.length})
+          </h2>
+        </div>
+
+        {data.pendingOrders.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">لا توجد إيصالات بانتظار المراجعة حالياً.</p>
+        ) : (
+          <div className="space-y-4">
+            {data.pendingOrders.map((o) => (
+              <div
+                key={o.id}
+                className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-start gap-4">
+                  <a
+                    href={o.receiptUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-white"
+                    title="اضغط لتكبير صورة الإيصال"
+                  >
+                    <img
+                      src={o.receiptUrl}
+                      alt="إيصال التحويل"
+                      className="h-full w-full object-cover"
+                    />
+                  </a>
+                  <div className="space-y-1 text-sm">
+                    <p className="font-bold text-[var(--text-primary)]">
+                      {o.senderName} → {o.recipientName}
+                    </p>
+                    <p className="text-xs font-semibold text-[var(--accent-primary)]">
+                      {o.amountEgp} ج.م · {o.provider === "instapay" ? "انستا باي (InstaPay)" : "فودافون كاش"}
+                    </p>
+                    {o.senderRef ? (
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        مرجع/رقم المحوّل: <span dir="ltr" className="font-mono">{o.senderRef}</span>
+                      </p>
+                    ) : null}
+                    <p className="text-[11px] text-[var(--text-secondary)]" dir="ltr">
+                      {new Date(o.createdAt).toLocaleString("ar-EG")}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busyId === o.id}
+                    onClick={() => runAction({ action: "approve_order", orderId: o.id })}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>تأكيد وتفعيل الهدية</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === o.id}
+                    onClick={() => {
+                      const note = window.prompt("سبب الرفض (سيظهر للمستخدم لإعادة الرفع):", "الإيصال غير واضح أو المبلغ غير مطابق");
+                      if (note !== null) {
+                        void runAction({ action: "reject_order", orderId: o.id, adminNote: note });
+                      }
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-4 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                  >
+                    <XCircle className="h-4 w-4" />
+                    <span>رفض</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="rounded-3xl border border-[var(--border-subtle)] bg-white p-6">
         <h2 className="mb-4 font-display text-2xl font-bold">

@@ -16,7 +16,10 @@ import type {
   GiftRecord,
   GiftStatus,
   MediaKind,
+  OrderRecord,
+  OrderStatus,
   PasswordAttemptRecord,
+  PaymentProviderType,
   ReportRecord,
   ReportStatus,
 } from "./types";
@@ -29,6 +32,7 @@ interface LocalDbShape {
   media: GiftMediaRecord[];
   attempts: PasswordAttemptRecord[];
   reports: ReportRecord[];
+  orders: OrderRecord[];
 }
 
 let pgClient: ReturnType<typeof postgres> | null = null;
@@ -64,9 +68,10 @@ async function readLocalDb(): Promise<LocalDbShape> {
       media: parsed.media ?? [],
       attempts: parsed.attempts ?? [],
       reports: parsed.reports ?? [],
+      orders: parsed.orders ?? [],
     };
   } catch {
-    return { profiles: [], gifts: [], media: [], attempts: [], reports: [] };
+    return { profiles: [], gifts: [], media: [], attempts: [], reports: [], orders: [] };
   }
 }
 
@@ -173,6 +178,26 @@ export const dbRepo = {
       .select({ count: sql<number>`count(*)::int` })
       .from(schema.gifts)
       .where(and(eq(schema.gifts.userId, userId), eq(schema.gifts.status, "active")));
+    return row?.count ?? 0;
+  },
+
+  async countUserPublishedOrPendingGifts(userId: string): Promise<number> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.gifts.filter(
+        (g) => g.userId === userId && (g.status === "active" || g.status === "pending_payment")
+      ).length;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.gifts)
+      .where(
+        and(
+          eq(schema.gifts.userId, userId),
+          inArray(schema.gifts.status, ["active", "pending_payment"])
+        )
+      );
     return row?.count ?? 0;
   },
 
@@ -335,6 +360,7 @@ export const dbRepo = {
       db.media = db.media.filter((m) => m.giftId !== id);
       db.attempts = db.attempts.filter((a) => a.giftId !== id);
       db.reports = db.reports.filter((r) => r.giftId !== id);
+      db.orders = db.orders.filter((o) => o.giftId !== id);
       db.gifts = db.gifts.filter((g) => g.id !== id);
       await writeLocalDb(db);
       return storageKeys;
@@ -567,18 +593,163 @@ export const dbRepo = {
     };
   },
 
+  async createOrder(input: {
+    userId: string;
+    giftId: string;
+    amountEgp: number;
+    provider: PaymentProviderType;
+    senderRef: string | null;
+    receiptMediaId: string;
+  }): Promise<OrderRecord> {
+    const now = new Date();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const rec: OrderRecord = {
+        id: generateUuid(),
+        userId: input.userId,
+        giftId: input.giftId,
+        amountEgp: input.amountEgp,
+        provider: input.provider,
+        senderRef: input.senderRef,
+        receiptMediaId: input.receiptMediaId,
+        status: "pending_review",
+        adminNote: null,
+        reviewedAt: null,
+        createdAt: now.toISOString(),
+      };
+      db.orders.push(rec);
+      await writeLocalDb(db);
+      return rec;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .insert(schema.orders)
+      .values({
+        userId: input.userId,
+        giftId: input.giftId,
+        amountEgp: input.amountEgp,
+        provider: input.provider,
+        senderRef: input.senderRef,
+        receiptMediaId: input.receiptMediaId,
+        status: "pending_review",
+      })
+      .returning();
+    return {
+      id: row.id,
+      userId: row.userId,
+      giftId: row.giftId,
+      amountEgp: row.amountEgp,
+      provider: row.provider as PaymentProviderType,
+      senderRef: row.senderRef,
+      receiptMediaId: row.receiptMediaId,
+      status: row.status as OrderStatus,
+      adminNote: row.adminNote,
+      reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+    };
+  },
+
+  async getLatestOrderByGiftId(giftId: string): Promise<OrderRecord | null> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const list = db.orders
+        .filter((o) => o.giftId === giftId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return list[0] ?? null;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select()
+      .from(schema.orders)
+      .where(eq(schema.orders.giftId, giftId))
+      .orderBy(desc(schema.orders.createdAt))
+      .limit(1);
+    if (!row) return null;
+    return {
+      id: row.id,
+      userId: row.userId,
+      giftId: row.giftId,
+      amountEgp: row.amountEgp,
+      provider: row.provider as PaymentProviderType,
+      senderRef: row.senderRef,
+      receiptMediaId: row.receiptMediaId,
+      status: row.status as OrderStatus,
+      adminNote: row.adminNote,
+      reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+    };
+  },
+
+  async reviewOrder(orderId: string, decision: "approved" | "rejected", adminNote?: string): Promise<void> {
+    const now = new Date();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const order = db.orders.find((o) => o.id === orderId);
+      if (!order) return;
+      order.status = decision;
+      order.adminNote = adminNote || null;
+      order.reviewedAt = now.toISOString();
+      if (decision === "approved") {
+        const gift = db.gifts.find((g) => g.id === order.giftId);
+        if (gift) {
+          gift.status = "active";
+          gift.publishedAt = gift.publishedAt || now.toISOString();
+          gift.updatedAt = now.toISOString();
+        }
+      }
+      await writeLocalDb(db);
+      return;
+    }
+    const db = getPgDb();
+    const [orderRow] = await db
+      .update(schema.orders)
+      .set({
+        status: decision,
+        adminNote: adminNote || null,
+        reviewedAt: now,
+      })
+      .where(eq(schema.orders.id, orderId))
+      .returning();
+    if (orderRow && decision === "approved") {
+      await db
+        .update(schema.gifts)
+        .set({
+          status: "active",
+          publishedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(schema.gifts.id, orderRow.giftId));
+    }
+  },
+
   async getAdminOverview(): Promise<{
     totalGifts: number;
     activeGifts: number;
     suspendedGifts: number;
     totalViews: number;
     totalMediaBytes: number;
+    pendingOrders: Array<
+      OrderRecord & { giftToken: string; senderName: string; recipientName: string; receiptUrl: string }
+    >;
     openReports: Array<ReportRecord & { giftToken: string; senderName: string }>;
     recentGifts: Array<Pick<GiftRecord, "id" | "publicToken" | "templateId" | "status" | "senderName" | "recipientName" | "viewCount" | "createdAt">>;
   }> {
     if (shouldUseLocalStore()) {
       const db = await readLocalDb();
       const nonDeleted = db.gifts.filter((g) => g.status !== "deleted");
+      const pendingOrders = db.orders
+        .filter((o) => o.status === "pending_review")
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map((o) => {
+          const g = db.gifts.find((item) => item.id === o.giftId);
+          return {
+            ...o,
+            giftToken: g?.publicToken || "",
+            senderName: g?.senderName || "",
+            recipientName: g?.recipientName || "",
+            receiptUrl: `/api/media/${o.receiptMediaId}`,
+          };
+        });
       const openReports = db.reports
         .filter((r) => r.status === "open")
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -596,6 +767,7 @@ export const dbRepo = {
         suspendedGifts: nonDeleted.filter((g) => g.status === "suspended").length,
         totalViews: nonDeleted.reduce((sum, g) => sum + g.viewCount, 0),
         totalMediaBytes: db.media.reduce((sum, m) => sum + m.byteSize, 0),
+        pendingOrders,
         openReports,
         recentGifts: nonDeleted
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -626,6 +798,19 @@ export const dbRepo = {
     const [mediaStats] = await db
       .select({ totalBytes: sql<number>`coalesce(sum(byte_size), 0)::bigint` })
       .from(schema.giftMedia);
+
+    const orderRows = await db
+      .select({
+        order: schema.orders,
+        giftToken: schema.gifts.publicToken,
+        senderName: schema.gifts.senderName,
+        recipientName: schema.gifts.recipientName,
+      })
+      .from(schema.orders)
+      .innerJoin(schema.gifts, eq(schema.orders.giftId, schema.gifts.id))
+      .where(eq(schema.orders.status, "pending_review"))
+      .orderBy(desc(schema.orders.createdAt))
+      .limit(50);
 
     const reportRows = await db
       .select({
@@ -661,6 +846,23 @@ export const dbRepo = {
       suspendedGifts: stats?.suspendedGifts ?? 0,
       totalViews: stats?.totalViews ?? 0,
       totalMediaBytes: Number(mediaStats?.totalBytes ?? 0),
+      pendingOrders: orderRows.map((o) => ({
+        id: o.order.id,
+        userId: o.order.userId,
+        giftId: o.order.giftId,
+        amountEgp: o.order.amountEgp,
+        provider: o.order.provider as PaymentProviderType,
+        senderRef: o.order.senderRef,
+        receiptMediaId: o.order.receiptMediaId,
+        status: o.order.status as OrderStatus,
+        adminNote: o.order.adminNote,
+        reviewedAt: o.order.reviewedAt ? o.order.reviewedAt.toISOString() : null,
+        createdAt: o.order.createdAt.toISOString(),
+        giftToken: o.giftToken,
+        senderName: o.senderName,
+        recipientName: o.recipientName,
+        receiptUrl: `/api/media/${o.order.receiptMediaId}`,
+      })),
       openReports: reportRows.map((r) => ({
         id: r.report.id,
         giftId: r.report.giftId,

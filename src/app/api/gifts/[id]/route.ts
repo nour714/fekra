@@ -83,9 +83,14 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
       patch.unlockAt = data.unlockAt ? new Date(data.unlockAt).toISOString() : null;
     }
     if (data.status !== undefined) {
-      patch.status = data.status;
-      if (data.status === "active" && !gift.publishedAt) {
-        patch.publishedAt = new Date().toISOString();
+      // Prevent bypassing payment verification via PATCH on pending_payment gifts
+      if (gift.status === "pending_payment" && data.status === "active" && session.role !== "admin") {
+        // Keep pending_payment until admin approves receipt
+      } else {
+        patch.status = data.status;
+        if (data.status === "active" && !gift.publishedAt) {
+          patch.publishedAt = new Date().toISOString();
+        }
       }
     }
     if (data.clearSecretWord) {

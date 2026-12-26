@@ -1,9 +1,11 @@
 import type { RecipientGender, SenderGender } from "../copy-gender";
 import type { GiftPayload } from "../validation";
 
-export type GiftStatus = "draft" | "active" | "suspended" | "deleted";
-export type MediaKind = "photo" | "voice_note" | "scratch_image";
+export type GiftStatus = "draft" | "pending_payment" | "active" | "suspended" | "deleted";
+export type MediaKind = "photo" | "voice_note" | "scratch_image" | "payment_receipt";
 export type ReportStatus = "open" | "reviewed" | "resolved";
+export type PaymentProviderType = "vodafone_cash" | "instapay";
+export type OrderStatus = "pending_review" | "approved" | "rejected";
 
 export interface GiftRecord {
   id: string;
@@ -54,6 +56,20 @@ export interface ReportRecord {
   note: string | null;
   status: ReportStatus;
   ipHash: string | null;
+  createdAt: string;
+}
+
+export interface OrderRecord {
+  id: string;
+  userId: string;
+  giftId: string;
+  amountEgp: number;
+  provider: PaymentProviderType;
+  senderRef: string | null;
+  receiptMediaId: string;
+  status: OrderStatus;
+  adminNote: string | null;
+  reviewedAt: string | null;
   createdAt: string;
 }
 

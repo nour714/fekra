@@ -5,9 +5,18 @@ import { dbRepo } from "@/lib/db";
 import { deleteMediaObjects } from "@/lib/storage";
 
 const adminActionSchema = z.object({
-  action: z.enum(["suspend_gift", "restore_gift", "delete_gift", "resolve_report"]),
+  action: z.enum([
+    "suspend_gift",
+    "restore_gift",
+    "delete_gift",
+    "resolve_report",
+    "approve_order",
+    "reject_order",
+  ]),
   giftId: z.string().uuid().optional(),
   reportId: z.string().uuid().optional(),
+  orderId: z.string().uuid().optional(),
+  adminNote: z.string().trim().max(300).optional(),
 });
 
 export async function GET() {
@@ -38,7 +47,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });
     }
 
-    const { action, giftId, reportId } = parsed.data;
+    const { action, giftId, reportId, orderId, adminNote } = parsed.data;
     if (action === "suspend_gift" && giftId) {
       await dbRepo.updateGift(giftId, { status: "suspended" });
     } else if (action === "restore_gift" && giftId) {
@@ -48,6 +57,10 @@ export async function PATCH(request: Request) {
       await deleteMediaObjects(keys);
     } else if (action === "resolve_report" && reportId) {
       await dbRepo.updateReportStatus(reportId, "resolved");
+    } else if (action === "approve_order" && orderId) {
+      await dbRepo.reviewOrder(orderId, "approved", adminNote);
+    } else if (action === "reject_order" && orderId) {
+      await dbRepo.reviewOrder(orderId, "rejected", adminNote || "يرجى إعادة رفع إيصال تحويل واضح");
     } else {
       return NextResponse.json({ error: "معاملات ناقصة" }, { status: 400 });
     }

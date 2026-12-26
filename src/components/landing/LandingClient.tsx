@@ -14,8 +14,9 @@ import {
   Sparkles,
   Wand2,
 } from "lucide-react";
-import { APP_CONFIG } from "@/lib/config";
+import { APP_CONFIG, isFreePromoActive } from "@/lib/config";
 import { HOME_FAQS, OCCASION_PAGES } from "@/lib/occasions-seo";
+import { PromoBanner } from "@/components/ui/PromoBanner";
 import {
   CATEGORY_LABELS,
   getTemplatesByCategory,
@@ -41,9 +42,12 @@ export function LandingClient() {
   const [sealCracked, setSealCracked] = useState(false);
 
   const visibleTemplates = getTemplatesByCategory(activeCategory);
+  const promoActive = isFreePromoActive();
+  const priceEgp = APP_CONFIG.pricing.templatePriceEgp;
 
   return (
     <main id="main-content">
+      <PromoBanner />
       {/* HERO — Thesis: Interactive wax-sealed envelope right above the fold */}
       <section className="relative overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-canvas)] py-12 sm:py-20">
         <div
@@ -56,7 +60,14 @@ export function LandingClient() {
           <div className="space-y-6 text-start lg:col-span-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-gold)]/40 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-gold-text)] shadow-2xs">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>مجاني بالكامل خلال الإطلاق التجريبي</span>
+              {promoActive ? (
+                <span>
+                  عرض محدود: أول هدية مجاناً بدل{" "}
+                  <span className="line-through opacity-75">{priceEgp} ج.م</span>
+                </span>
+              ) : (
+                <span>سعر القالب {priceEgp} ج.م فقط — فودافون كاش / انستا باي</span>
+              )}
             </div>
 
             <h1 className="font-display text-4xl font-bold leading-[1.2] text-[var(--text-primary)] sm:text-5xl lg:text-6xl">
@@ -220,6 +231,17 @@ export function LandingClient() {
                   }}
                 >
                   {tpl.categoryLabelAr}
+                </span>
+
+                <span className="absolute end-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#18131A] shadow-sm">
+                  {promoActive ? (
+                    <>
+                      <span className="line-through opacity-50">{priceEgp} ج.م</span>
+                      <span className="text-[var(--accent-primary)]">مجاني لفترة محدودة</span>
+                    </>
+                  ) : (
+                    <span>{priceEgp} ج.م</span>
+                  )}
                 </span>
 
                 {/* Mini envelope badge */}

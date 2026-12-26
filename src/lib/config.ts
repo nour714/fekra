@@ -4,6 +4,18 @@ export const APP_CONFIG = {
   appUrl: (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, ""),
   defaultTimezone: "Africa/Cairo",
   betaMode: true,
+  pricing: {
+    templatePriceEgp: Number(process.env.NEXT_PUBLIC_TEMPLATE_PRICE_EGP || 50),
+    currencyAr: "ج.م",
+    // Default 14 days from 2026-12-26 (Cairo time) — configurable via env var
+    freePromoEndsAt:
+      process.env.NEXT_PUBLIC_FREE_PROMO_ENDS_AT || "2027-01-09T23:59:59+02:00",
+    // Number of free gifts per account while promo is active (default: 1st gift free across all templates)
+    freePromoGiftsPerUser: Number(process.env.NEXT_PUBLIC_FREE_PROMO_GIFTS_PER_USER ?? 1),
+    vodafoneCashNumber: process.env.NEXT_PUBLIC_VFCASH_NUMBER || "",
+    instaPayAddress: process.env.NEXT_PUBLIC_INSTAPAY_ADDRESS || "",
+    supportWhatsapp: process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "",
+  },
   quotas: {
     maxActiveGiftsPerUser: 5,
     maxPhotosPerGift: 10,
@@ -94,4 +106,17 @@ export function getAdminEmails(): string[] {
 export function isAdminEmail(email: string | null | undefined): boolean {
   if (!email) return false;
   return getAdminEmails().includes(email.trim().toLowerCase());
+}
+
+export function isFreePromoActive(now: Date = new Date()): boolean {
+  const end = new Date(APP_CONFIG.pricing.freePromoEndsAt);
+  if (Number.isNaN(end.getTime())) return false;
+  return end.getTime() > now.getTime();
+}
+
+export function isGiftFreeForUser(existingPublishedOrPendingCount: number, now: Date = new Date()): boolean {
+  if (!isFreePromoActive(now)) return false;
+  const maxFree = APP_CONFIG.pricing.freePromoGiftsPerUser;
+  if (maxFree <= 0) return false;
+  return existingPublishedOrPendingCount < maxFree;
 }

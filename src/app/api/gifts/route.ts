@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { APP_CONFIG } from "@/lib/config";
+import { APP_CONFIG, isFreePromoActive, isGiftFreeForUser } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
 import {
   generatePublicToken,
@@ -20,7 +20,16 @@ export async function GET() {
       ...rest,
       hasSecretWord: Boolean(secretWordHash),
     }));
-    return NextResponse.json({ gifts: safeGifts });
+    const usedCount = await dbRepo.countUserPublishedOrPendingGifts(session.userId);
+    return NextResponse.json({
+      gifts: safeGifts,
+      pricing: {
+        templatePriceEgp: APP_CONFIG.pricing.templatePriceEgp,
+        freePromoActive: isFreePromoActive(),
+        freePromoEndsAt: APP_CONFIG.pricing.freePromoEndsAt,
+        freePromoEligible: isGiftFreeForUser(usedCount),
+      },
+    });
   } catch (err) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "يجب تسجيل الدخول أولاً" }, { status: 401 });
@@ -51,12 +60,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "فشل التحقق الأمني، أعد المحاولة" }, { status: 400 });
     }
 
+    const usedCount = await dbRepo.countUserPublishedOrPendingGifts(session.userId);
+    const qualifiesForFree = isGiftFreeForUser(usedCount);
+    const requiresPayment = data.status === "active" && !qualifiesForFree;
+
     if (data.status === "active") {
       const activeCount = await dbRepo.countActiveGiftsByUser(session.userId);
       if (activeCount >= APP_CONFIG.quotas.maxActiveGiftsPerUser) {
         return NextResponse.json(
           {
-            error: `وصلت للحد الأقصى للهدايا النشطة خلال البيتا (${APP_CONFIG.quotas.maxActiveGiftsPerUser} هدايا). احذف هدية قديمة لإنشاء واحدة جديدة.`,
+            error: `وصلت للحد الأقصى للهدايا النشطة حالياً (${APP_CONFIG.quotas.maxActiveGiftsPerUser} هدايا). احذف هدية قديمة لإنشاء واحدة جديدة.`,
           },
           { status: 429 }
         );
@@ -87,14 +100,17 @@ export async function POST(request: Request) {
       externalSongUrl: safeExternalUrl(data.payload.externalSongUrl),
     };
 
+    const finalStatus =
+      data.status === "draft" ? "draft" : requiresPayment ? "pending_payment" : "active";
+
     const gift = await dbRepo.createGift({
       userId: session.userId,
       templateId: data.templateId,
       publicToken: generatePublicToken(),
       customSlug: cleanSlug,
-      status: data.status,
-      tier: "free",
-      currency: null,
+      status: finalStatus,
+      tier: requiresPayment ? "basic" : "free",
+      currency: requiresPayment ? "EGP" : null,
       locale: "ar",
       senderGender: data.senderGender,
       recipientGender: data.recipientGender,
@@ -107,7 +123,7 @@ export async function POST(request: Request) {
       payload: sanitizedPayload,
       songRef: data.songRef || null,
       expiresAt: null,
-      publishedAt: data.status === "active" ? new Date().toISOString() : null,
+      publishedAt: finalStatus === "active" ? new Date().toISOString() : null,
     });
 
     // Attach uploaded media owned by this user
@@ -119,7 +135,12 @@ export async function POST(request: Request) {
 
     const { secretWordHash: _hidden, ...safeGift } = gift;
     return NextResponse.json(
-      { gift: { ...safeGift, hasSecretWord: Boolean(_hidden) } },
+      {
+        gift: { ...safeGift, hasSecretWord: Boolean(_hidden) },
+        requiresPayment,
+        amountEgp: requiresPayment ? APP_CONFIG.pricing.templatePriceEgp : 0,
+        checkoutUrl: requiresPayment ? `/checkout/${gift.id}` : null,
+      },
       { status: 201 }
     );
   } catch (err) {

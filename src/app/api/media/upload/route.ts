@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     const turnstileToken = formData.get("turnstileToken")?.toString() || null;
     const durationRaw = Number(formData.get("durationSec") || 0);
 
-    if (!["photo", "voice_note", "scratch_image"].includes(kind)) {
+    if (!["photo", "voice_note", "scratch_image", "payment_receipt"].includes(kind)) {
       return NextResponse.json({ error: "نوع الملف غير مدعوم" }, { status: 400 });
     }
 

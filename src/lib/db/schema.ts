@@ -76,3 +76,17 @@ export const reports = pgTable("reports", {
   ipHash: text("ip_hash"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const orders = pgTable("orders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  giftId: uuid("gift_id").notNull(),
+  amountEgp: integer("amount_egp").notNull().default(50),
+  provider: text("provider").notNull(),
+  senderRef: text("sender_ref"),
+  receiptMediaId: uuid("receipt_media_id").notNull(),
+  status: text("status").notNull().default("pending_review"),
+  adminNote: text("admin_note"),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

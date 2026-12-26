@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { AUDIO_LIBRARY, getAudioTrackById } from "@/lib/audio-library";
-import { APP_CONFIG } from "@/lib/config";
+import { APP_CONFIG, isFreePromoActive } from "@/lib/config";
 import type { RecipientGender, SenderGender } from "@/lib/copy-gender";
 import type { RecipientGiftView } from "@/lib/db/types";
 import { getTemplateById, TEMPLATES } from "@/lib/templates";
@@ -116,6 +116,7 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(initialIsLoggedIn);
+  const [freePromoEligible, setFreePromoEligible] = useState<boolean>(() => isFreePromoActive());
 
   // Restore saved local draft or fetch existing gift in edit mode
   useEffect(() => {
@@ -200,11 +201,23 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
     }
   }, [draft, hydrated, editGiftId]);
 
-  // Refresh session state
+  // Refresh session state & free promo eligibility
   useEffect(() => {
     fetch("/api/auth/session")
       .then((r) => r.json())
-      .then((d: { session?: unknown }) => setIsLoggedIn(Boolean(d.session)))
+      .then(async (d: { session?: unknown }) => {
+        const authed = Boolean(d.session);
+        setIsLoggedIn(authed);
+        if (authed) {
+          const gRes = await fetch("/api/gifts", { cache: "no-store" });
+          if (gRes.ok) {
+            const gData = (await gRes.json()) as { pricing?: { freePromoEligible?: boolean } };
+            if (typeof gData.pricing?.freePromoEligible === "boolean") {
+              setFreePromoEligible(gData.pricing.freePromoEligible);
+            }
+          }
+        }
+      })
       .catch(() => undefined);
   }, []);
 
@@ -377,6 +390,8 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
+        requiresPayment?: boolean;
+        checkoutUrl?: string | null;
         gift?: { publicToken: string; customSlug: string | null };
       };
       if (!res.ok || !data.gift) {
@@ -384,13 +399,19 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
           goToAuth();
           return;
         }
-        setErrorMsg(data.error || "تعذّر نشر الهدية، راجع الحقول وحاول مجاناً.");
+        setErrorMsg(data.error || "تعذّر نشر الهدية، راجع الحقول وحاول مجدداً.");
         return;
       }
 
       if (!editGiftId) {
         window.localStorage.removeItem(DRAFT_KEY);
       }
+
+      if (data.requiresPayment && data.checkoutUrl) {
+        router.push(data.checkoutUrl);
+        return;
+      }
+
       const slugOrToken = data.gift.customSlug || data.gift.publicToken;
       const origin = window.location.origin;
       setPublishedUrl(`${origin}/g/${slugOrToken}`);
@@ -410,7 +431,9 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
             {editGiftId ? "تعديل الهدية" : "اصنع هديتك التفاعلية"}
           </h1>
           <p className="text-xs text-[var(--text-secondary)] sm:text-sm">
-            تُحفظ مسودتك تلقائياً — والنشر فوري ومجاني خلال الإطلاق التجريبي.
+            {freePromoEligible && !editGiftId
+              ? `أول هدية مجانية لفترة محدودة (بدل ${APP_CONFIG.pricing.templatePriceEgp} ج.م) — وتُحفظ مسودتك تلقائياً.`
+              : `سعر القالب ${APP_CONFIG.pricing.templatePriceEgp} ج.م (فودافون كاش أو انستا باي) — المعاينة الحية مجانية.`}
           </p>
         </div>
 
@@ -859,7 +882,15 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 text-sm font-bold text-white shadow-lg hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
               >
                 <Sparkles className="h-4 w-4" />
-                <span>{publishing ? "جاري النشر…" : editGiftId ? "حفظ التعديلات" : "انشر الهدية مجاناً"}</span>
+                <span>
+                  {publishing
+                    ? "جاري الحفظ…"
+                    : editGiftId
+                      ? "حفظ التعديلات"
+                      : freePromoEligible
+                        ? `انشر هديتك مجاناً (بدل ${APP_CONFIG.pricing.templatePriceEgp} ج.م)`
+                        : `متابعة للدفع (${APP_CONFIG.pricing.templatePriceEgp} ج.م)`}
+                </span>
               </button>
             )}
           </div>
