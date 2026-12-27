@@ -12,7 +12,7 @@ export const APP_CONFIG = {
       process.env.NEXT_PUBLIC_FREE_PROMO_ENDS_AT || "2027-01-09T23:59:59+02:00",
     // Number of free gifts per account while promo is active (default: 1st gift free across all templates)
     freePromoGiftsPerUser: Number(process.env.NEXT_PUBLIC_FREE_PROMO_GIFTS_PER_USER ?? 1),
-    vodafoneCashNumber: process.env.NEXT_PUBLIC_VFCASH_NUMBER || "",
+    vodafoneCashNumber: process.env.NEXT_PUBLIC_VFCASH_NUMBER || "01064101706",
     instaPayAddress: process.env.NEXT_PUBLIC_INSTAPAY_ADDRESS || "",
     supportWhatsapp: process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "",
   },
