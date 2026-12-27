@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Square, Trash2, Upload } from "lucide-react";
+import { Film, Loader2, Mic, Square, Trash2, Upload } from "lucide-react";
+import { extractAudioFromMediaFile } from "@/lib/audio-extract";
 import { APP_CONFIG } from "@/lib/config";
 import { detectSupportedAudioMime } from "@/lib/image-compress";
 
@@ -25,6 +26,7 @@ export function VoiceRecorder({
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -43,6 +45,7 @@ export function VoiceRecorder({
 
   const uploadBlob = async (blob: Blob, ext: string, durationSec: number) => {
     setUploading(true);
+    setStatusMsg("جاري رفع الصوت…");
     setError(null);
     try {
       const formData = new FormData();
@@ -55,14 +58,15 @@ export function VoiceRecorder({
         media?: { id: string; previewUrl: string };
       };
       if (!res.ok || !data.media) {
-        setError(data.error || "فشل رفع التسجيل الصوتي");
+        setError(data.error || "فشل رفع الملف الصوتي");
         return;
       }
       onUploaded(data.media.id, data.media.previewUrl, durationSec);
     } catch {
-      setError("تعذّر رفع التسجيل الصوتي");
+      setError("تعذّر رفع الملف الصوتي");
     } finally {
       setUploading(false);
+      setStatusMsg(null);
     }
   };
 
@@ -133,8 +137,24 @@ export function VoiceRecorder({
       onRequireAuth();
       return;
     }
-    const ext = file.name.split(".").pop()?.toLowerCase() || "m4a";
-    await uploadBlob(file, ext, 0);
+
+    setUploading(true);
+    setError(null);
+    setStatusMsg("جاري تجهيز الملف…");
+    try {
+      const prepared = await extractAudioFromMediaFile(file, {
+        onProgress: (msg) => setStatusMsg(msg),
+      });
+      await uploadBlob(prepared.blob, prepared.extension, prepared.durationSec);
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "تعذّر استخراج الصوت من الملف، جرّب ملفاً آخر."
+      );
+      setUploading(false);
+      setStatusMsg(null);
+    }
   };
 
   const handleClearVoice = async () => {
@@ -163,10 +183,11 @@ export function VoiceRecorder({
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-sm font-semibold text-[var(--text-primary)]">
-            رسالة صوتية بصوتك (اختياري)
+            رسالة صوتية أو صوت من فيديو (اختياري)
           </p>
           <p className="text-xs text-[var(--text-secondary)]">
-            حتى {APP_CONFIG.quotas.maxVoiceDurationSec} ثانية — متوافق مع iPhone وAndroid
+            سجّل بصوتك أو ارفع ملف صوتي أو فيديو وسنستخرج منه الصوت تلقائياً — يشتغل فور فتح الظرف (حتى{" "}
+            {APP_CONFIG.quotas.maxVoiceDurationSec} ثانية)
           </p>
         </div>
       </div>
@@ -213,12 +234,23 @@ export function VoiceRecorder({
             </button>
           )}
 
-          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-white px-4 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)]">
-            <Upload className="h-4 w-4" />
-            <span>رفع ملف صوتي</span>
+          <label
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-white px-4 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)] ${
+              uploading || recording ? "pointer-events-none opacity-60" : "cursor-pointer"
+            }`}
+          >
+            {uploading ? (
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-primary)]" />
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <Upload className="h-4 w-4" />
+                <Film className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              </span>
+            )}
+            <span>{statusMsg || "رفع صوت أو فيديو"}</span>
             <input
               type="file"
-              accept="audio/mp4,audio/mpeg,audio/webm,audio/aac,.m4a,.mp3,.webm"
+              accept="audio/*,video/*,.m4a,.mp3,.webm,.wav,.ogg,.mp4,.mov,.m4v"
               className="sr-only"
               onChange={handleFileUpload}
               disabled={uploading || recording}

@@ -76,8 +76,10 @@ export function FinalMessageOverlay({
             borderColor: theme.sealRim + "77",
           }}
         >
-          <div
-            className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full"
+          <motion.div
+            animate={{ scale: [1, 1.08, 1] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+            className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full shadow-lg"
             style={{ backgroundColor: theme.sealColor, color: "#FFF7EB" }}
             aria-hidden="true"
           >
@@ -86,7 +88,7 @@ export function FinalMessageOverlay({
             ) : (
               <Heart className="h-7 w-7 fill-current" />
             )}
-          </div>
+          </motion.div>
           <h2 id="final-msg-heading" className="font-display text-3xl font-bold sm:text-4xl">
             {title}
           </h2>
@@ -112,8 +114,17 @@ export function FinalMessageOverlay({
             </h3>
             <ol className="space-y-2.5">
               {reasons.map((reason, idx) => (
-                <li
+                <motion.li
                   key={`${idx}-${reason.slice(0, 10)}`}
+                  initial={{ opacity: 0, x: 18 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  whileHover={{ x: -3 }}
+                  transition={{
+                    duration: 0.4,
+                    delay: Math.min(idx * 0.045, 0.36),
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
                   className="flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm leading-relaxed sm:text-base"
                   style={{
                     backgroundColor: theme.bgSecondary,
@@ -127,7 +138,7 @@ export function FinalMessageOverlay({
                     {idx + 1}
                   </span>
                   <span>{reason}</span>
-                </li>
+                </motion.li>
               ))}
             </ol>
           </motion.section>

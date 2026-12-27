@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { Sparkles } from "lucide-react";
 import type { TemplateThemeTokens } from "@/lib/templates";
 
@@ -121,7 +122,11 @@ export function ScratchCard({
           borderColor: theme.sealRim + "66",
         }}
       >
-        <div className="space-y-3 text-center">
+        <motion.div
+          animate={revealed ? { scale: [0.9, 1.04, 1], opacity: [0.6, 1] } : { scale: 1, opacity: 1 }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          className="space-y-3 text-center"
+        >
           {secretImageUrl ? (
             <img
               src={secretImageUrl}
@@ -132,7 +137,7 @@ export function ScratchCard({
           <p className="font-display text-xl font-bold leading-relaxed sm:text-2xl">
             {secretText}
           </p>
-        </div>
+        </motion.div>
 
         {!revealed ? (
           <canvas

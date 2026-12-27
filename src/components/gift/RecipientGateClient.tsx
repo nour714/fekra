@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { Clock, Lock, Sparkles } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import { getGenderedCopy, type RecipientGender, type SenderGender } from "@/lib/copy-gender";
@@ -30,6 +31,7 @@ export function RecipientGateClient({ token }: { token: string }) {
   const [gift, setGift] = useState<RecipientGiftView | null>(null);
   const [secretInput, setSecretInput] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [shakeCount, setShakeCount] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   const loadPayload = useCallback(async () => {
@@ -85,6 +87,7 @@ export function RecipientGateClient({ token }: { token: string }) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setErrorMsg(data.error || "كلمة السر غير صحيحة");
+        setShakeCount((c) => c + 1);
         return;
       }
       const ok = await loadPayload();
@@ -197,15 +200,29 @@ export function RecipientGateClient({ token }: { token: string }) {
     >
       <ParticleField style={theme.particleStyle} color={theme.accent} />
 
-      <form
+      <motion.form
+        key={`lock-card-${shakeCount}`}
         onSubmit={handleUnlock}
+        initial={shakeCount > 0 ? { x: 0 } : { opacity: 0, y: 26, scale: 0.95 }}
+        animate={
+          shakeCount > 0
+            ? { x: [0, -10, 10, -7, 7, -3, 3, 0] }
+            : { opacity: 1, y: 0, scale: 1 }
+        }
+        transition={
+          shakeCount > 0
+            ? { duration: 0.42, ease: "easeInOut" }
+            : { duration: 0.55, ease: [0.22, 1, 0.36, 1] }
+        }
         className="relative z-10 w-full max-w-md rounded-3xl border p-7 text-center shadow-2xl backdrop-blur-md sm:p-9"
         style={{
           backgroundColor: theme.surface + "e6",
           borderColor: theme.surfaceBorder,
         }}
       >
-        <div
+        <motion.div
+          animate={{ y: [0, -4, 0] }}
+          transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
           className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 shadow-lg"
           style={{
             backgroundColor: theme.sealColor,
@@ -215,7 +232,7 @@ export function RecipientGateClient({ token }: { token: string }) {
           aria-hidden="true"
         >
           <Lock className="h-7 w-7" />
-        </div>
+        </motion.div>
 
         <h1 className="font-display text-3xl font-bold">وصلتك هدية خاصة</h1>
         <p className="mt-2 text-sm leading-relaxed" style={{ color: theme.textMuted }}>
@@ -251,15 +268,17 @@ export function RecipientGateClient({ token }: { token: string }) {
           </p>
         ) : null}
 
-        <button
+        <motion.button
           type="submit"
           disabled={submitting || !secretInput.trim()}
+          whileHover={{ scale: 1.015 }}
+          whileTap={{ scale: 0.97 }}
           className="mt-5 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold shadow-lg transition-opacity hover:opacity-95 disabled:opacity-50"
           style={{ backgroundColor: theme.accent, color: theme.accentText }}
         >
           {submitting ? "جاري التحقق…" : "افتح هديتي"}
-        </button>
-      </form>
+        </motion.button>
+      </motion.form>
     </main>
   );
 }

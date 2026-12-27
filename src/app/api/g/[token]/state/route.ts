@@ -23,7 +23,9 @@ export async function GET(_request: Request, ctx: RouteCtx) {
 
   const capsuleLocked = !isOwner && isTimeCapsuleLocked(gift);
   const hasSecretWord = Boolean(gift.secretWordHash);
-  let isUnlocked = !hasSecretWord || isOwner;
+  // Always enforce the secret-word gate whenever a password is set — even for the owner —
+  // so testing or sharing from the creator's device never opens the card without the password.
+  let isUnlocked = !hasSecretWord;
 
   if (hasSecretWord && !isUnlocked) {
     const cookieStore = await cookies();

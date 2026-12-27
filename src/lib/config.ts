@@ -20,7 +20,7 @@ export const APP_CONFIG = {
     maxActiveGiftsPerUser: 5,
     maxPhotosPerGift: 10,
     maxPhotoBytes: 1_500_000, // 1.5MB server cap (client targets <= 250KB WebP)
-    maxVoiceBytes: 2_500_000, // 2.5MB server cap
+    maxVoiceBytes: 4_000_000, // 4MB server cap (stays safely under Vercel 4.5MB limit; supports extracted WAV/MP3)
     maxVoiceDurationSec: 90,
     maxReasons: 100,
     maxRevealWordChars: 8,
@@ -31,7 +31,17 @@ export const APP_CONFIG = {
     maxReportsPerIpPerHour: 10,
   },
   allowedImageMime: ["image/webp", "image/jpeg", "image/png"] as const,
-  allowedAudioMime: ["audio/mp4", "audio/webm", "audio/mpeg", "audio/x-m4a", "audio/aac"] as const,
+  allowedAudioMime: [
+    "audio/mp4",
+    "audio/webm",
+    "audio/mpeg",
+    "audio/x-m4a",
+    "audio/aac",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/wave",
+    "audio/ogg",
+  ] as const,
   reservedSlugs: [
     "admin",
     "api",

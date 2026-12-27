@@ -16,6 +16,10 @@ const MIME_TO_EXT: Record<string, string> = {
   "audio/webm": "webm",
   "audio/mpeg": "mp3",
   "audio/aac": "aac",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/wave": "wav",
+  "audio/ogg": "ogg",
 };
 
 export async function POST(request: Request) {
@@ -74,7 +78,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: isAudio
-            ? "حجم التسجيل الصوتي كبير جداً (الحد الأقصى 2.5MB)"
+            ? "حجم الملف الصوتي كبير جداً (الحد الأقصى 4MB)"
             : "حجم الصورة كبير جداً (الحد الأقصى 1.5MB)",
         },
         { status: 400 }

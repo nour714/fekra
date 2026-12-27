@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { ImageOff } from "lucide-react";
 import type { ResolvedPhoto } from "@/lib/db/types";
 import { isLtrRevealSequence } from "@/lib/reveal-direction";
@@ -16,6 +17,7 @@ interface PhotoGalleryProps {
 export function PhotoGallery({ photos, title, revealWord, theme }: PhotoGalleryProps) {
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const reduced = useReducedMotion();
 
   if (photos.length === 0) return null;
 
@@ -62,9 +64,15 @@ export function PhotoGallery({ photos, title, revealWord, theme }: PhotoGalleryP
                 if (!ch) return null;
                 const isOpen = Boolean(revealed[idx]);
                 return (
-                  <span
+                  <motion.span
                     key={p.id}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border font-display text-xl font-bold transition-all"
+                    animate={
+                      isOpen && !reduced
+                        ? { rotateY: [180, 0], scale: [0.85, 1.18, 1] }
+                        : { rotateY: 0, scale: 1 }
+                    }
+                    transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border font-display text-xl font-bold shadow-xs"
                     style={{
                       backgroundColor: isOpen ? theme.accent : theme.bgSecondary,
                       color: isOpen ? theme.accentText : theme.textMuted,
@@ -72,18 +80,21 @@ export function PhotoGallery({ photos, title, revealWord, theme }: PhotoGalleryP
                     }}
                   >
                     {isOpen ? ch : "؟"}
-                  </span>
+                  </motion.span>
                 );
               })}
             </div>
             {allRevealed && revealWord ? (
-              <p
+              <motion.p
+                initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.78, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ type: "spring", stiffness: 280, damping: 18 }}
                 dir={isLtrReveal ? "ltr" : "rtl"}
                 className="font-script text-xl"
                 style={{ color: theme.accent }}
               >
                 {revealWord}
-              </p>
+              </motion.p>
             ) : null}
           </div>
         ) : null}
@@ -93,10 +104,21 @@ export function PhotoGallery({ photos, title, revealWord, theme }: PhotoGalleryP
         {photos.map((photo, idx) => {
           const ch = photo.revealChar || letters[idx];
           const isOpen = Boolean(revealed[idx]);
+          const polaroidTilt = reduced ? 0 : idx % 2 === 0 ? -1.4 : 1.4;
           return (
-            <figure
+            <motion.figure
               key={photo.id}
-              className="group overflow-hidden rounded-2xl border p-2.5 shadow-md transition-transform hover:-translate-y-0.5"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 26, scale: 0.94, rotate: polaroidTilt * 1.5 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1, rotate: polaroidTilt }}
+              viewport={{ once: true, amount: 0.15 }}
+              whileHover={reduced ? undefined : { rotate: 0, y: -6, scale: 1.02 }}
+              whileTap={reduced ? undefined : { scale: 0.985 }}
+              transition={{
+                duration: 0.55,
+                delay: reduced ? 0 : Math.min(idx * 0.08, 0.32),
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="group overflow-hidden rounded-2xl border p-2.5 shadow-md"
               style={{
                 backgroundColor: theme.paperBg,
                 color: theme.paperText,
@@ -123,13 +145,19 @@ export function PhotoGallery({ photos, title, revealWord, theme }: PhotoGalleryP
                     alt={photo.caption || `ذكرى ${idx + 1}`}
                     loading="lazy"
                     onError={() => setFailed((prev) => ({ ...prev, [photo.id]: true }))}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
                   />
                 )}
 
                 {ch ? (
-                  <span
-                    className="absolute bottom-2.5 end-2.5 flex h-10 w-10 items-center justify-center rounded-full border-2 font-display text-lg font-bold shadow-lg transition-all"
+                  <motion.span
+                    animate={
+                      isOpen && !reduced
+                        ? { rotateY: [180, 0], scale: [0.85, 1.22, 1] }
+                        : { rotateY: 0, scale: 1 }
+                    }
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute bottom-2.5 end-2.5 flex h-10 w-10 items-center justify-center rounded-full border-2 font-display text-lg font-bold shadow-lg"
                     style={{
                       backgroundColor: isOpen ? theme.sealColor : theme.bg + "dd",
                       color: "#FFF7EB",
@@ -137,7 +165,7 @@ export function PhotoGallery({ photos, title, revealWord, theme }: PhotoGalleryP
                     }}
                   >
                     {isOpen ? ch : "؟"}
-                  </span>
+                  </motion.span>
                 ) : null}
               </button>
 
@@ -146,7 +174,7 @@ export function PhotoGallery({ photos, title, revealWord, theme }: PhotoGalleryP
                   {photo.caption}
                 </figcaption>
               ) : null}
-            </figure>
+            </motion.figure>
           );
         })}
       </div>

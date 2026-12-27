@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
 import { APP_CONFIG, isProductionRuntime } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
 import { isTimeCapsuleLocked } from "@/lib/gift-view";
@@ -16,11 +17,14 @@ type RouteCtx = { params: Promise<{ token: string }> };
 export async function POST(request: Request, ctx: RouteCtx) {
   const { token } = await ctx.params;
   const gift = await dbRepo.getGiftByTokenOrSlug(token);
-  if (!gift || gift.status !== "active") {
+  const session = await getSession();
+  const isOwner = Boolean(gift && session && (session.userId === gift.userId || session.role === "admin"));
+
+  if (!gift || gift.status === "deleted" || (gift.status !== "active" && !isOwner)) {
     return NextResponse.json({ error: "الهدية غير متاحة" }, { status: 404 });
   }
 
-  if (isTimeCapsuleLocked(gift)) {
+  if (!isOwner && isTimeCapsuleLocked(gift)) {
     return NextResponse.json({ error: "الهدية ما زالت محفوظة في الكبسولة الزمنية" }, { status: 403 });
   }
 

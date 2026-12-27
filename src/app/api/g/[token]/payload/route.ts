@@ -28,7 +28,7 @@ export async function GET(_request: Request, ctx: RouteCtx) {
     );
   }
 
-  if (!isOwner && gift.secretWordHash) {
+  if (gift.secretWordHash) {
     const cookieStore = await cookies();
     const cookieVal = cookieStore.get(getUnlockCookieName(gift.id))?.value;
     const valid = verifyUnlockCookieValue(cookieVal, gift.id, gift.secretWordHash);

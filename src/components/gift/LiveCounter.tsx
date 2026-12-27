@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { calculateCounter, formatArabicUnit } from "@/lib/counter";
 import type { TemplateThemeTokens } from "@/lib/templates";
 
@@ -12,6 +13,7 @@ interface LiveCounterProps {
 
 export function LiveCounter({ dateIso, label, theme }: LiveCounterProps) {
   const [now, setNow] = useState<Date | null>(null);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     setNow(new Date());
@@ -59,10 +61,19 @@ export function LiveCounter({ dateIso, label, theme }: LiveCounterProps) {
               : "mt-5 flex flex-wrap justify-center gap-2.5 sm:grid sm:grid-cols-5 sm:gap-3"
         }
       >
-        {cells.map((cell) => (
-          <div
+        {cells.map((cell, idx) => (
+          <motion.div
             key={cell.unit}
-            className={`flex flex-col items-center justify-center rounded-2xl border px-2 py-3.5 ${
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.92 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.2 }}
+            whileHover={reduced ? undefined : { y: -3, scale: 1.03 }}
+            transition={{
+              duration: 0.45,
+              delay: reduced ? 0 : idx * 0.06,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className={`flex flex-col items-center justify-center rounded-2xl border px-2 py-3.5 shadow-sm ${
               !isFourCell && !isSixCell ? "w-[calc(33.333%-0.5rem)] sm:w-auto" : ""
             }`}
             style={{
@@ -70,16 +81,20 @@ export function LiveCounter({ dateIso, label, theme }: LiveCounterProps) {
               borderColor: theme.surfaceBorder,
             }}
           >
-            <span
+            <motion.span
+              key={`${cell.unit}-${now ? cell.value : 0}`}
+              initial={reduced ? false : { y: -4, opacity: 0.7 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
               className="tabular-nums font-display text-2xl font-bold leading-none sm:text-3xl"
               style={{ color: theme.accent }}
             >
               {String(now ? cell.value : 0).padStart(2, "0")}
-            </span>
+            </motion.span>
             <span className="mt-1.5 text-[11px] font-medium" style={{ color: theme.textMuted }}>
               {formatArabicUnit(now ? cell.value : 0, cell.unit)}
             </span>
-          </div>
+          </motion.div>
         ))}
       </div>
     </section>

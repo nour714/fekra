@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import type { TemplateThemeTokens } from "@/lib/templates";
 
 interface TypewriterLetterProps {
@@ -81,10 +82,23 @@ export function TypewriterLetter({
       </p>
 
       <div className="mt-6 flex items-center justify-end gap-2">
-        <span className="h-px w-8" style={{ backgroundColor: theme.sealRim }} aria-hidden="true" />
-        <p className="font-script text-2xl" style={{ color: theme.sealColor }}>
+        <motion.span
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: done ? 1 : 0.35 }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          className="h-px w-8 origin-right"
+          style={{ backgroundColor: theme.sealRim }}
+          aria-hidden="true"
+        />
+        <motion.p
+          initial={{ opacity: 0.5, y: 4 }}
+          animate={{ opacity: done ? 1 : 0.65, y: done ? 0 : 2 }}
+          transition={{ duration: 0.45 }}
+          className="font-script text-2xl"
+          style={{ color: theme.sealColor }}
+        >
           {senderName}
-        </p>
+        </motion.p>
       </div>
     </article>
   );

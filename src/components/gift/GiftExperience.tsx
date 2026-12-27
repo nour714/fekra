@@ -12,6 +12,7 @@ import { CustomSelect } from "../ui/CustomSelect";
 import { AudioPlayer } from "./AudioPlayer";
 import { ExternalSongCard } from "./ExternalSongCard";
 import { FinalMessageOverlay } from "./FinalMessageOverlay";
+import { GiftCardMotion } from "./GiftCardMotion";
 import { LiveCounter } from "./LiveCounter";
 import { ParticleField } from "./ParticleField";
 import { PhotoGallery } from "./PhotoGallery";
@@ -38,15 +39,18 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
   const [reportSent, setReportSent] = useState(false);
 
   const songAudioRef = useRef<HTMLAudioElement | null>(null);
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const openTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const audioEl = songAudioRef.current;
+    const songEl = songAudioRef.current;
+    const voiceEl = voiceAudioRef.current;
     return () => {
       if (openTimerRef.current !== null) {
         window.clearTimeout(openTimerRef.current);
       }
-      audioEl?.pause();
+      songEl?.pause();
+      voiceEl?.pause();
     };
   }, []);
 
@@ -54,9 +58,21 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
     setAudioAutoStart(true);
     // Start playback synchronously inside the envelope-tap gesture so mobile
     // browsers (iOS Safari / Android Chrome) allow autoplay with sound.
-    const audioEl = songAudioRef.current;
-    if (audioEl && gift.songUrl) {
-      const playPromise = audioEl.play();
+    // Prioritize the sender's custom uploaded/extracted audio over the default background track.
+    const primaryAudio =
+      gift.voiceNoteUrl && voiceAudioRef.current
+        ? voiceAudioRef.current
+        : gift.songUrl && songAudioRef.current
+          ? songAudioRef.current
+          : null;
+
+    if (primaryAudio) {
+      if (primaryAudio === voiceAudioRef.current) {
+        songAudioRef.current?.pause();
+      } else {
+        voiceAudioRef.current?.pause();
+      }
+      const playPromise = primaryAudio.play();
       if (playPromise && typeof playPromise.catch === "function") {
         playPromise.catch(() => {
           // Browser blocked autoplay — AudioPlayer will stay in tap-to-play state
@@ -95,6 +111,17 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
       className="relative min-h-[100dvh] w-full overflow-x-hidden"
       style={{ background: theme.gradientBackdrop, color: theme.text }}
     >
+      {gift.voiceNoteUrl ? (
+        <audio
+          ref={voiceAudioRef}
+          src={gift.voiceNoteUrl}
+          preload="auto"
+          playsInline
+          aria-hidden="true"
+          className="hidden"
+        />
+      ) : null}
+
       {gift.songUrl ? (
         <audio
           ref={songAudioRef}
@@ -148,96 +175,150 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
           />
         ) : (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-7 sm:space-y-9"
           >
-            <header className="space-y-2 text-center">
-              <p className="font-script text-xl" style={{ color: theme.accent }}>
+            <motion.header
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-2 text-center"
+            >
+              <motion.p
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.08, duration: 0.5 }}
+                className="font-script text-xl"
+                style={{ color: theme.accent }}
+              >
                 {copy.forYouHeading}
-              </p>
-              <h1 className="font-display text-3xl font-bold sm:text-5xl">
+              </motion.p>
+              <motion.h1
+                initial={{ opacity: 0, scale: 0.93 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.16, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                className="font-display text-3xl font-bold sm:text-5xl"
+              >
                 {gift.recipientName}
-              </h1>
-              <p className="text-sm" style={{ color: theme.textMuted }}>
+              </motion.h1>
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.24, duration: 0.5 }}
+                className="text-sm"
+                style={{ color: theme.textMuted }}
+              >
                 {copy.sentWith(gift.senderName)}
-              </p>
-            </header>
+              </motion.p>
+              <motion.span
+                initial={{ scaleX: 0, opacity: 0 }}
+                animate={{ scaleX: 1, opacity: 0.6 }}
+                transition={{ delay: 0.3, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+                className="mx-auto mt-3 block h-px w-24 origin-center"
+                style={{ backgroundColor: theme.accent }}
+                aria-hidden="true"
+              />
+            </motion.header>
 
-            <TypewriterLetter
-              title={gift.payload.letterTitle || copy.typewriterTitle}
-              body={gift.payload.letterBody}
-              senderName={gift.senderName}
-              readAllLabel={copy.readAllLabel}
-              theme={theme}
-            />
-
-            {gift.payload.counterEnabled && gift.payload.counterDate ? (
-              <LiveCounter
-                dateIso={gift.payload.counterDate}
-                label={gift.payload.counterLabel}
+            <GiftCardMotion immediate delay={0.12} tilt={-0.6}>
+              <TypewriterLetter
+                title={gift.payload.letterTitle || copy.typewriterTitle}
+                body={gift.payload.letterBody}
+                senderName={gift.senderName}
+                readAllLabel={copy.readAllLabel}
                 theme={theme}
               />
+            </GiftCardMotion>
+
+            {gift.payload.counterEnabled && gift.payload.counterDate ? (
+              <GiftCardMotion delay={0.05}>
+                <LiveCounter
+                  dateIso={gift.payload.counterDate}
+                  label={gift.payload.counterLabel}
+                  theme={theme}
+                />
+              </GiftCardMotion>
             ) : null}
 
             {gift.voiceNoteUrl ? (
-              <AudioPlayer
-                src={gift.voiceNoteUrl}
-                title={copy.voiceNoteLabel}
-                subtitle={`مسجّلة من ${gift.senderName}`}
-                kind="voice"
-                theme={theme}
-                onPlayStart={() => {
-                  songAudioRef.current?.pause();
-                }}
-              />
+              <GiftCardMotion delay={0.06}>
+                <AudioPlayer
+                  src={gift.voiceNoteUrl}
+                  title={copy.voiceNoteLabel}
+                  subtitle={`مرفقة من ${gift.senderName}`}
+                  kind="voice"
+                  theme={theme}
+                  externalAudioRef={voiceAudioRef}
+                  autoStartTrigger={audioAutoStart}
+                  onPlayStart={() => {
+                    songAudioRef.current?.pause();
+                  }}
+                />
+              </GiftCardMotion>
             ) : null}
 
             {gift.songUrl ? (
-              <AudioPlayer
-                src={gift.songUrl}
-                title={gift.songTitle || "أغنيتنا"}
-                subtitle="مقطوعة مرفقة مع هديتك"
-                kind="song"
-                theme={theme}
-                externalAudioRef={songAudioRef}
-                autoStartTrigger={audioAutoStart}
-              />
+              <GiftCardMotion delay={0.08}>
+                <AudioPlayer
+                  src={gift.songUrl}
+                  title={gift.songTitle || "أغنيتنا"}
+                  subtitle="مقطوعة مرفقة مع هديتك"
+                  kind="song"
+                  theme={theme}
+                  externalAudioRef={songAudioRef}
+                  autoStartTrigger={audioAutoStart && !gift.voiceNoteUrl}
+                  onPlayStart={() => {
+                    voiceAudioRef.current?.pause();
+                  }}
+                />
+              </GiftCardMotion>
             ) : null}
 
             {gift.payload.externalSongUrl ? (
-              <ExternalSongCard
-                url={gift.payload.externalSongUrl}
-                theme={theme}
-                autoPlay={audioAutoStart && !gift.songUrl}
-              />
+              <GiftCardMotion delay={0.08}>
+                <ExternalSongCard
+                  url={gift.payload.externalSongUrl}
+                  theme={theme}
+                  autoPlay={audioAutoStart && !gift.voiceNoteUrl && !gift.songUrl}
+                />
+              </GiftCardMotion>
             ) : null}
 
-            <PhotoGallery
-              photos={gift.photos}
-              title={copy.galleryTitle}
-              revealWord={gift.payload.revealWord}
-              theme={theme}
-            />
+            {gift.photos.length > 0 ? (
+              <GiftCardMotion delay={0.06} interactiveHover={false}>
+                <PhotoGallery
+                  photos={gift.photos}
+                  title={copy.galleryTitle}
+                  revealWord={gift.payload.revealWord}
+                  theme={theme}
+                />
+              </GiftCardMotion>
+            ) : null}
 
             {gift.payload.scratchEnabled && (gift.payload.scratchText || gift.scratchImageUrl) ? (
-              <ScratchCard
-                title={gift.payload.scratchTitle || copy.scratchTitle}
-                hint={copy.scratchHint}
-                revealAria={copy.scratchRevealAria}
-                secretText={gift.payload.scratchText}
-                secretImageUrl={gift.scratchImageUrl}
-                theme={theme}
-              />
+              <GiftCardMotion delay={0.06}>
+                <ScratchCard
+                  title={gift.payload.scratchTitle || copy.scratchTitle}
+                  hint={copy.scratchHint}
+                  revealAria={copy.scratchRevealAria}
+                  secretText={gift.payload.scratchText}
+                  secretImageUrl={gift.scratchImageUrl}
+                  theme={theme}
+                />
+              </GiftCardMotion>
             ) : null}
 
             {gift.payload.finalEnabled && gift.payload.finalMessage ? (
-              <div className="pt-2 text-center">
-                <button
+              <GiftCardMotion delay={0.06} interactiveHover={false} className="pt-2 text-center">
+                <motion.button
                   type="button"
+                  whileHover={{ scale: 1.04, y: -2 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ type: "spring", stiffness: 360, damping: 20 }}
                   onClick={() => setFinalOpen(true)}
-                  className="inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-9 text-base font-bold shadow-xl transition-transform hover:scale-[1.03] active:scale-[0.98]"
+                  className="inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-9 text-base font-bold shadow-xl"
                   style={{
                     backgroundColor: theme.sealColor,
                     color: "#FFF7EB",
@@ -246,8 +327,8 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                 >
                   <Heart className="h-5 w-5 fill-current" aria-hidden="true" />
                   <span>{gift.payload.finalTitle || copy.finalButtonLabel}</span>
-                </button>
-              </div>
+                </motion.button>
+              </GiftCardMotion>
             ) : null}
 
             {/* Viral Loop Footer */}

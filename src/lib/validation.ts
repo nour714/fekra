@@ -166,6 +166,18 @@ export function verifyMagicBytes(bytes: Uint8Array, mime: string): boolean {
   if (normalizedMime === "audio/aac") {
     return bytes[0] === 0xff && (bytes[1] === 0xf1 || bytes[1] === 0xf9 || (bytes[1] & 0xf0) === 0xf0);
   }
+  if (
+    normalizedMime === "audio/wav" ||
+    normalizedMime === "audio/x-wav" ||
+    normalizedMime === "audio/wave"
+  ) {
+    // RIFF....WAVE
+    return startsWith([0x52, 0x49, 0x46, 0x46], 0) && startsWith([0x57, 0x41, 0x56, 0x45], 8);
+  }
+  if (normalizedMime === "audio/ogg") {
+    // OggS
+    return startsWith([0x4f, 0x67, 0x67, 0x53], 0);
+  }
 
   return false;
 }

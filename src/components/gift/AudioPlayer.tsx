@@ -1,6 +1,7 @@
 "use client";
 
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { ExternalLink, Mic, Music, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import type { TemplateThemeTokens } from "@/lib/templates";
 
@@ -45,6 +46,7 @@ export function AudioPlayer({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     const el = audioRef.current;
@@ -188,24 +190,37 @@ export function AudioPlayer({
       ) : null}
 
       <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={togglePlay}
-          aria-label={playing ? `إيقاف ${title}` : `تشغيل ${title}`}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full shadow-md transition-transform active:scale-95"
-          style={{
-            backgroundColor: theme.accent,
-            color: theme.accentText,
-          }}
-        >
-          {loading ? (
-            <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-          ) : playing ? (
-            <Pause className="h-5 w-5" />
-          ) : (
-            <Play className="h-5 w-5 translate-x-[-1px]" />
-          )}
-        </button>
+        <div className="relative shrink-0">
+          {playing && !reduced ? (
+            <motion.span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-full"
+              style={{ border: `2px solid ${theme.accent}` }}
+              animate={{ scale: [1, 1.28], opacity: [0.6, 0] }}
+              transition={{ duration: 1.5, repeat: Infinity, ease: "easeOut" }}
+            />
+          ) : null}
+          <motion.button
+            type="button"
+            onClick={togglePlay}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.93 }}
+            aria-label={playing ? `إيقاف ${title}` : `تشغيل ${title}`}
+            className="relative flex h-12 w-12 items-center justify-center rounded-full shadow-md"
+            style={{
+              backgroundColor: theme.accent,
+              color: theme.accentText,
+            }}
+          >
+            {loading ? (
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            ) : playing ? (
+              <Pause className="h-5 w-5" />
+            ) : (
+              <Play className="h-5 w-5 translate-x-[-1px]" />
+            )}
+          </motion.button>
+        </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
@@ -215,6 +230,24 @@ export function AudioPlayer({
               <Music className="h-3.5 w-3.5 shrink-0" style={{ color: theme.accent }} aria-hidden="true" />
             )}
             <p className="truncate text-sm font-semibold">{title}</p>
+            {playing && !reduced ? (
+              <span className="ms-1 inline-flex h-3.5 items-end gap-[2px]" aria-hidden="true">
+                {[0, 1, 2, 3].map((bar) => (
+                  <motion.span
+                    key={bar}
+                    className="w-[2.5px] rounded-full"
+                    style={{ backgroundColor: theme.accent }}
+                    animate={{ height: ["28%", "100%", "42%", "88%", "28%"] }}
+                    transition={{
+                      duration: 0.85 + bar * 0.12,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                      delay: bar * 0.1,
+                    }}
+                  />
+                ))}
+              </span>
+            ) : null}
           </div>
           {subtitle ? (
             <p className="truncate text-xs" style={{ color: theme.textMuted }}>

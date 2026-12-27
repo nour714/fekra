@@ -963,7 +963,14 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
           <div className="sticky top-20 overflow-hidden rounded-[2rem] border border-[var(--border-subtle)] bg-[var(--surface-ink)] p-2 shadow-2xl">
             <div className="mb-2 flex items-center justify-between px-3 pt-1 text-[11px] text-white/75">
               <span>معاينة حيّة</span>
-              <span>موبايل 360px</span>
+              {draft.secretWord.trim() ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                  <Lock className="h-3 w-3" />
+                  مقفولة بكلمة سر عند الفتح
+                </span>
+              ) : (
+                <span>موبايل 360px</span>
+              )}
             </div>
             <div className="h-[620px] overflow-y-auto rounded-[1.5rem]">
               <GiftExperience gift={livePreviewGift} previewMode />
