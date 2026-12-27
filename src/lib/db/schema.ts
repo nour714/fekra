@@ -4,6 +4,7 @@ export const profiles = pgTable("profiles", {
   id: uuid("id").primaryKey(),
   role: text("role").notNull().default("user"),
   displayName: text("display_name"),
+  freeGiftsUsed: integer("free_gifts_used").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

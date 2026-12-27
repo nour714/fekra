@@ -24,10 +24,19 @@ import type {
   ReportStatus,
 } from "./types";
 
-const LOCAL_DB_PATH = path.resolve(process.cwd(), ".local-data", "db.json");
+function getLocalDbPath(): string {
+  return process.env.FEKRA_LOCAL_DB_PATH || path.resolve(process.cwd(), ".local-data", "db.json");
+}
 
 interface LocalDbShape {
-  profiles: Array<{ id: string; email: string; role: "user" | "admin"; displayName: string | null; createdAt: string }>;
+  profiles: Array<{
+    id: string;
+    email: string;
+    role: "user" | "admin";
+    displayName: string | null;
+    freeGiftsUsed?: number;
+    createdAt: string;
+  }>;
   gifts: GiftRecord[];
   media: GiftMediaRecord[];
   attempts: PasswordAttemptRecord[];
@@ -60,7 +69,7 @@ function shouldUseLocalStore(): boolean {
 
 async function readLocalDb(): Promise<LocalDbShape> {
   try {
-    const raw = await fs.readFile(LOCAL_DB_PATH, "utf-8");
+    const raw = await fs.readFile(getLocalDbPath(), "utf-8");
     const parsed = JSON.parse(raw) as Partial<LocalDbShape>;
     return {
       profiles: parsed.profiles ?? [],
@@ -76,10 +85,11 @@ async function readLocalDb(): Promise<LocalDbShape> {
 }
 
 async function writeLocalDb(data: LocalDbShape): Promise<void> {
-  await fs.mkdir(path.dirname(LOCAL_DB_PATH), { recursive: true });
-  const tmpPath = LOCAL_DB_PATH + ".tmp";
+  const dbPath = getLocalDbPath();
+  await fs.mkdir(path.dirname(dbPath), { recursive: true });
+  const tmpPath = dbPath + ".tmp";
   await fs.writeFile(tmpPath, JSON.stringify(data, null, 2), "utf-8");
-  await fs.rename(tmpPath, LOCAL_DB_PATH);
+  await fs.rename(tmpPath, dbPath);
 }
 
 function mapGiftRow(row: typeof schema.gifts.$inferSelect): GiftRecord {
@@ -139,6 +149,7 @@ export const dbRepo = {
           email,
           role,
           displayName: email.split("@")[0] || "مستخدم",
+          freeGiftsUsed: 0,
           createdAt: new Date().toISOString(),
         });
         await writeLocalDb(db);
@@ -199,6 +210,148 @@ export const dbRepo = {
         )
       );
     return row?.count ?? 0;
+  },
+
+  async getProfileFreeGiftsUsed(userId: string): Promise<number> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.profiles.find((p) => p.id === userId)?.freeGiftsUsed ?? 0;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select({ freeGiftsUsed: schema.profiles.freeGiftsUsed })
+      .from(schema.profiles)
+      .where(eq(schema.profiles.id, userId))
+      .limit(1);
+    return row?.freeGiftsUsed ?? 0;
+  },
+
+  async countUserUsedFreeGiftQuota(userId: string): Promise<number> {
+    const [persistedFreeUsed, publishedOrPending] = await Promise.all([
+      this.getProfileFreeGiftsUsed(userId),
+      this.countUserPublishedOrPendingGifts(userId),
+    ]);
+    return Math.max(persistedFreeUsed, publishedOrPending);
+  },
+
+  async claimFreeGiftSlot(userId: string, maxFree: number): Promise<boolean> {
+    if (maxFree <= 0) return false;
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const publishedOrPending = db.gifts.filter(
+        (g) => g.userId === userId && (g.status === "active" || g.status === "pending_payment")
+      ).length;
+      let profile = db.profiles.find((p) => p.id === userId);
+      if (!profile) {
+        profile = {
+          id: userId,
+          email: "",
+          role: "user",
+          displayName: "مستخدم",
+          freeGiftsUsed: 0,
+          createdAt: new Date().toISOString(),
+        };
+        db.profiles.push(profile);
+      }
+      const currentUsed = Math.max(profile.freeGiftsUsed ?? 0, publishedOrPending);
+      if (currentUsed >= maxFree) return false;
+      profile.freeGiftsUsed = currentUsed + 1;
+      await writeLocalDb(db);
+      return true;
+    }
+    const db = getPgDb();
+    const rows = await db
+      .update(schema.profiles)
+      .set({ freeGiftsUsed: sql`${schema.profiles.freeGiftsUsed} + 1` })
+      .where(and(eq(schema.profiles.id, userId), lt(schema.profiles.freeGiftsUsed, maxFree)))
+      .returning({ freeGiftsUsed: schema.profiles.freeGiftsUsed });
+    return rows.length > 0;
+  },
+
+  async createGiftWithFreeQuota(
+    input: Omit<
+      GiftRecord,
+      "id" | "viewCount" | "createdAt" | "updatedAt" | "status" | "tier" | "currency" | "publishedAt"
+    >,
+    maxFree: number
+  ): Promise<{ gift: GiftRecord; usedFreeSlot: boolean }> {
+    const now = new Date();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const publishedOrPending = db.gifts.filter(
+        (g) => g.userId === input.userId && (g.status === "active" || g.status === "pending_payment")
+      ).length;
+      let profile = db.profiles.find((p) => p.id === input.userId);
+      if (!profile) {
+        profile = {
+          id: input.userId,
+          email: "",
+          role: "user",
+          displayName: "مستخدم",
+          freeGiftsUsed: 0,
+          createdAt: now.toISOString(),
+        };
+        db.profiles.push(profile);
+      }
+      const currentUsed = Math.max(profile.freeGiftsUsed ?? 0, publishedOrPending);
+      const usedFreeSlot = maxFree > 0 && currentUsed < maxFree;
+      if (usedFreeSlot) {
+        profile.freeGiftsUsed = currentUsed + 1;
+      }
+      const record: GiftRecord = {
+        ...input,
+        id: generateUuid(),
+        status: usedFreeSlot ? "active" : "pending_payment",
+        tier: usedFreeSlot ? "free" : "basic",
+        currency: usedFreeSlot ? null : "EGP",
+        publishedAt: usedFreeSlot ? now.toISOString() : null,
+        viewCount: 0,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      };
+      db.gifts.push(record);
+      await writeLocalDb(db);
+      return { gift: record, usedFreeSlot };
+    }
+
+    const db = getPgDb();
+    return db.transaction(async (tx) => {
+      const claimedRows =
+        maxFree > 0
+          ? await tx
+              .update(schema.profiles)
+              .set({ freeGiftsUsed: sql`${schema.profiles.freeGiftsUsed} + 1` })
+              .where(and(eq(schema.profiles.id, input.userId), lt(schema.profiles.freeGiftsUsed, maxFree)))
+              .returning({ freeGiftsUsed: schema.profiles.freeGiftsUsed })
+          : [];
+      const usedFreeSlot = claimedRows.length > 0;
+      const [row] = await tx
+        .insert(schema.gifts)
+        .values({
+          userId: input.userId,
+          templateId: input.templateId,
+          publicToken: input.publicToken,
+          customSlug: input.customSlug,
+          status: usedFreeSlot ? "active" : "pending_payment",
+          tier: usedFreeSlot ? "free" : "basic",
+          currency: usedFreeSlot ? null : "EGP",
+          locale: input.locale,
+          senderGender: input.senderGender,
+          recipientGender: input.recipientGender,
+          senderName: input.senderName,
+          recipientName: input.recipientName,
+          publicPreviewTitle: input.publicPreviewTitle,
+          secretWordHash: input.secretWordHash,
+          secretWordHint: input.secretWordHint,
+          unlockAt: input.unlockAt ? new Date(input.unlockAt) : null,
+          payload: input.payload,
+          songRef: input.songRef,
+          expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+          publishedAt: usedFreeSlot ? now : null,
+        })
+        .returning();
+      return { gift: mapGiftRow(row), usedFreeSlot };
+    });
   },
 
   async getGiftById(id: string): Promise<GiftRecord | null> {
@@ -316,6 +469,8 @@ export const dbRepo = {
     if (patch.templateId !== undefined) updateValues.templateId = patch.templateId;
     if (patch.customSlug !== undefined) updateValues.customSlug = patch.customSlug;
     if (patch.status !== undefined) updateValues.status = patch.status;
+    if (patch.tier !== undefined) updateValues.tier = patch.tier;
+    if (patch.currency !== undefined) updateValues.currency = patch.currency;
     if (patch.senderGender !== undefined) updateValues.senderGender = patch.senderGender;
     if (patch.recipientGender !== undefined) updateValues.recipientGender = patch.recipientGender;
     if (patch.senderName !== undefined) updateValues.senderName = patch.senderName;
@@ -356,6 +511,23 @@ export const dbRepo = {
   async deleteGiftHard(id: string): Promise<string[]> {
     if (shouldUseLocalStore()) {
       const db = await readLocalDb();
+      const targetGift = db.gifts.find((g) => g.id === id);
+      if (targetGift && targetGift.tier === "free" && targetGift.status !== "draft") {
+        let profile = db.profiles.find((p) => p.id === targetGift.userId);
+        if (!profile) {
+          profile = {
+            id: targetGift.userId,
+            email: "",
+            role: "user",
+            displayName: "مستخدم",
+            freeGiftsUsed: 1,
+            createdAt: new Date().toISOString(),
+          };
+          db.profiles.push(profile);
+        } else {
+          profile.freeGiftsUsed = Math.max(profile.freeGiftsUsed ?? 0, 1);
+        }
+      }
       const storageKeys = db.media.filter((m) => m.giftId === id).map((m) => m.storageKey);
       db.media = db.media.filter((m) => m.giftId !== id);
       db.attempts = db.attempts.filter((a) => a.giftId !== id);
@@ -366,10 +538,21 @@ export const dbRepo = {
       return storageKeys;
     }
     const db = getPgDb();
+    const [targetGift] = await db
+      .select({ userId: schema.gifts.userId, tier: schema.gifts.tier, status: schema.gifts.status })
+      .from(schema.gifts)
+      .where(eq(schema.gifts.id, id))
+      .limit(1);
     const mediaRows = await db
       .select({ storageKey: schema.giftMedia.storageKey })
       .from(schema.giftMedia)
       .where(eq(schema.giftMedia.giftId, id));
+    if (targetGift && targetGift.tier === "free" && targetGift.status !== "draft") {
+      await db
+        .update(schema.profiles)
+        .set({ freeGiftsUsed: sql`greatest(${schema.profiles.freeGiftsUsed}, 1)` })
+        .where(eq(schema.profiles.id, targetGift.userId));
+    }
     await db.delete(schema.gifts).where(eq(schema.gifts.id, id));
     return mediaRows.map((m) => m.storageKey);
   },

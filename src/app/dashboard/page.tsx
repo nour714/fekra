@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSession } from "@/lib/auth";
+import { isGiftFreeForUser } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
 import { DashboardClient } from "@/components/dashboard/DashboardClient";
 import { SiteHeader } from "@/components/ui/SiteHeader";
@@ -18,7 +19,12 @@ export default async function DashboardPage() {
     redirect("/auth?next=/dashboard");
   }
 
-  const rawGifts = await dbRepo.listGiftsByUser(session.userId);
+  const [rawGifts, usedFreeCount] = await Promise.all([
+    dbRepo.listGiftsByUser(session.userId),
+    dbRepo.countUserUsedFreeGiftQuota(session.userId),
+  ]);
+  const isAdmin = session.role === "admin";
+  const freePromoEligible = isAdmin || isGiftFreeForUser(usedFreeCount);
   const gifts = rawGifts.map((g) => ({
     id: g.id,
     templateId: g.templateId,
@@ -39,7 +45,8 @@ export default async function DashboardPage() {
       <DashboardClient
         initialGifts={gifts}
         userEmail={session.email}
-        isAdmin={session.role === "admin"}
+        isAdmin={isAdmin}
+        freePromoEligible={freePromoEligible}
       />
     </div>
   );

@@ -38,11 +38,18 @@ interface DashboardClientProps {
   initialGifts: DashboardGiftItem[];
   userEmail: string;
   isAdmin: boolean;
+  freePromoEligible: boolean;
 }
 
-export function DashboardClient({ initialGifts, userEmail, isAdmin }: DashboardClientProps) {
+export function DashboardClient({
+  initialGifts,
+  userEmail,
+  isAdmin,
+  freePromoEligible,
+}: DashboardClientProps) {
   const router = useRouter();
   const [gifts, setGifts] = useState<DashboardGiftItem[]>(initialGifts);
+  const [canUseFreePromo, setCanUseFreePromo] = useState(freePromoEligible);
   const [qrGift, setQrGift] = useState<DashboardGiftItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -63,7 +70,10 @@ export function DashboardClient({ initialGifts, userEmail, isAdmin }: DashboardC
   };
 
   const handleDelete = async (g: DashboardGiftItem) => {
-    if (!window.confirm(`هل أنت متأكد من حذف هدية «${g.recipientName}» نهائياً؟ سيتم حذف الصور والصوت أيضاً.`)) {
+    const confirmMsg = isAdmin
+      ? `هل أنت متأكد من حذف هدية «${g.recipientName}» نهائياً؟ سيتم حذف الصور والصوت أيضاً.`
+      : `هل أنت متأكد من حذف هدية «${g.recipientName}» نهائياً؟ سيتم حذف الصور والصوت أيضاً، ولن تسترد فرصة الهدية المجانية بعد الحذف.`;
+    if (!window.confirm(confirmMsg)) {
       return;
     }
     setDeletingId(g.id);
@@ -71,6 +81,9 @@ export function DashboardClient({ initialGifts, userEmail, isAdmin }: DashboardC
       const res = await fetch(`/api/gifts/${encodeURIComponent(g.id)}`, { method: "DELETE" });
       if (res.ok) {
         setGifts((prev) => prev.filter((item) => item.id !== g.id));
+        if (!isAdmin && g.status !== "draft") {
+          setCanUseFreePromo(false);
+        }
       }
     } finally {
       setDeletingId(null);
@@ -139,7 +152,9 @@ export function DashboardClient({ initialGifts, userEmail, isAdmin }: DashboardC
             لم تصنع أي هدية بعد
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-[var(--text-secondary)]">
-            ابدأ بقالب جاهز وخصّصه برسالتك وصورك خلال دقيقتين — مجاناً تماماً.
+            {canUseFreePromo
+              ? "ابدأ بقالب جاهز وخصّصه برسالتك وصورك خلال دقيقتين — أول هدية مجاناً لفترة محدودة."
+              : `ابدأ بقالب جاهز وخصّصه برسالتك وصورك خلال دقيقتين (${APP_CONFIG.pricing.templatePriceEgp} ج.م للقالب — المعاينة مجانية).`}
           </p>
           <Link
             href="/create"

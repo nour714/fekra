@@ -365,8 +365,6 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
             templateId: draft.templateId,
             senderGender: draft.senderGender,
             recipientGender: draft.recipientGender,
-            senderName: draft.senderName.trim(),
-            recipientName: draft.recipientName.trim(),
             secretWord: draft.secretWord.trim() || undefined,
             secretWordHint: draft.secretWordHint.trim() || null,
             unlockAt: draft.unlockAt ? new Date(draft.unlockAt).toISOString() : null,
@@ -437,11 +435,13 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
             {editGiftId ? "تعديل الهدية" : "اصنع هديتك التفاعلية"}
           </h1>
           <p className="text-xs text-[var(--text-secondary)] sm:text-sm">
-            {isAdmin
-              ? "حساب الأدمن: إنشاء ونشر مفتوح بلا حد أقصى وبدون دفع."
-              : freePromoEligible && !editGiftId
-                ? `أول هدية مجانية لفترة محدودة (بدل ${APP_CONFIG.pricing.templatePriceEgp} ج.م) — وتُحفظ مسودتك تلقائياً.`
-                : `سعر القالب ${APP_CONFIG.pricing.templatePriceEgp} ج.م (فودافون كاش أو انستا باي) — المعاينة الحية مجانية.`}
+            {editGiftId
+              ? "يمكنك تعديل القالب والرسالة والصور والموسيقى — اسم المرسل والمستلم مقفولان بعد الإنشاء."
+              : isAdmin
+                ? "حساب الأدمن: إنشاء ونشر مفتوح بلا حد أقصى وبدون دفع."
+                : freePromoEligible
+                  ? `أول هدية مجانية لفترة محدودة (بدل ${APP_CONFIG.pricing.templatePriceEgp} ج.م) — وتُحفظ مسودتك تلقائياً.`
+                  : `سعر القالب ${APP_CONFIG.pricing.templatePriceEgp} ج.م (فودافون كاش أو انستا باي) — المعاينة الحية مجانية.`}
           </p>
         </div>
 
@@ -535,32 +535,75 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="block text-sm font-semibold">
-                  اسمك (المرسل)
-                  <input
-                    type="text"
-                    required
-                    maxLength={60}
-                    placeholder="مثلاً: عمر"
-                    value={draft.senderName}
-                    onChange={(e) => update("senderName", e.target.value)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] px-4 text-sm outline-none focus:border-[var(--accent-primary)]"
-                  />
-                </label>
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <label className="block text-sm font-semibold">
+                    <span className="flex items-center justify-between gap-2">
+                      <span>اسمك (المرسل)</span>
+                      {editGiftId ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                          <Lock className="h-3 w-3" />
+                          مقفول
+                        </span>
+                      ) : null}
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      maxLength={60}
+                      disabled={Boolean(editGiftId)}
+                      readOnly={Boolean(editGiftId)}
+                      aria-readonly={Boolean(editGiftId)}
+                      placeholder="مثلاً: عمر"
+                      value={draft.senderName}
+                      onChange={(e) => {
+                        if (!editGiftId) update("senderName", e.target.value);
+                      }}
+                      className={`mt-1.5 min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] px-4 text-sm outline-none ${
+                        editGiftId
+                          ? "cursor-not-allowed bg-[var(--surface-muted)]/70 text-[var(--text-secondary)]"
+                          : "focus:border-[var(--accent-primary)]"
+                      }`}
+                    />
+                  </label>
 
-                <label className="block text-sm font-semibold">
-                  اسم المستلم
-                  <input
-                    type="text"
-                    required
-                    maxLength={60}
-                    placeholder="مثلاً: مريم"
-                    value={draft.recipientName}
-                    onChange={(e) => update("recipientName", e.target.value)}
-                    className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] px-4 text-sm outline-none focus:border-[var(--accent-primary)]"
-                  />
-                </label>
+                  <label className="block text-sm font-semibold">
+                    <span className="flex items-center justify-between gap-2">
+                      <span>اسم المستلم</span>
+                      {editGiftId ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                          <Lock className="h-3 w-3" />
+                          مقفول
+                        </span>
+                      ) : null}
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      maxLength={60}
+                      disabled={Boolean(editGiftId)}
+                      readOnly={Boolean(editGiftId)}
+                      aria-readonly={Boolean(editGiftId)}
+                      placeholder="مثلاً: مريم"
+                      value={draft.recipientName}
+                      onChange={(e) => {
+                        if (!editGiftId) update("recipientName", e.target.value);
+                      }}
+                      className={`mt-1.5 min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] px-4 text-sm outline-none ${
+                        editGiftId
+                          ? "cursor-not-allowed bg-[var(--surface-muted)]/70 text-[var(--text-secondary)]"
+                          : "focus:border-[var(--accent-primary)]"
+                      }`}
+                    />
+                  </label>
+                </div>
+
+                {editGiftId ? (
+                  <p className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                    <span>لا يمكن تعديل اسم المرسل أو اسم المستلم بعد إنشاء الهدية.</span>
+                  </p>
+                ) : null}
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

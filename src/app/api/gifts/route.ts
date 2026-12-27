@@ -21,7 +21,7 @@ export async function GET() {
       hasSecretWord: Boolean(secretWordHash),
     }));
     const isAdmin = session.role === "admin";
-    const usedCount = await dbRepo.countUserPublishedOrPendingGifts(session.userId);
+    const usedCount = await dbRepo.countUserUsedFreeGiftQuota(session.userId);
     return NextResponse.json({
       gifts: safeGifts,
       isAdmin,
@@ -63,11 +63,11 @@ export async function POST(request: Request) {
     }
 
     const isAdmin = session.role === "admin";
-    const usedCount = await dbRepo.countUserPublishedOrPendingGifts(session.userId);
+    const usedCount = await dbRepo.countUserUsedFreeGiftQuota(session.userId);
     const qualifiesForFree = isAdmin || isGiftFreeForUser(usedCount);
-    const requiresPayment = data.status === "active" && !qualifiesForFree;
+    const wantsActive = data.status === "active";
 
-    if (data.status === "active" && !isAdmin) {
+    if (wantsActive && !isAdmin) {
       const activeCount = await dbRepo.countActiveGiftsByUser(session.userId);
       if (activeCount >= APP_CONFIG.quotas.maxActiveGiftsPerUser) {
         return NextResponse.json(
@@ -103,18 +103,12 @@ export async function POST(request: Request) {
       externalSongUrl: safeExternalUrl(data.payload.externalSongUrl),
     };
 
-    const finalStatus =
-      data.status === "draft" ? "draft" : requiresPayment ? "pending_payment" : "active";
-
-    const gift = await dbRepo.createGift({
+    const baseGiftInput = {
       userId: session.userId,
       templateId: data.templateId,
       publicToken: generatePublicToken(),
       customSlug: cleanSlug,
-      status: finalStatus,
-      tier: requiresPayment ? "basic" : "free",
-      currency: requiresPayment ? "EGP" : null,
-      locale: "ar",
+      locale: "ar" as const,
       senderGender: data.senderGender,
       recipientGender: data.recipientGender,
       senderName: data.senderName,
@@ -126,8 +120,44 @@ export async function POST(request: Request) {
       payload: sanitizedPayload,
       songRef: data.songRef || null,
       expiresAt: null,
-      publishedAt: finalStatus === "active" ? new Date().toISOString() : null,
-    });
+    };
+
+    let gift;
+    if (!wantsActive) {
+      gift = await dbRepo.createGift({
+        ...baseGiftInput,
+        status: "draft",
+        tier: "free",
+        currency: null,
+        publishedAt: null,
+      });
+    } else if (isAdmin) {
+      gift = await dbRepo.createGift({
+        ...baseGiftInput,
+        status: "active",
+        tier: "free",
+        currency: null,
+        publishedAt: new Date().toISOString(),
+      });
+    } else if (qualifiesForFree) {
+      // Atomically claim a permanent free-gift slot on the user's profile so deleting
+      // the gift later (or racing parallel requests) can never grant another free gift.
+      const created = await dbRepo.createGiftWithFreeQuota(
+        baseGiftInput,
+        APP_CONFIG.pricing.freePromoGiftsPerUser
+      );
+      gift = created.gift;
+    } else {
+      gift = await dbRepo.createGift({
+        ...baseGiftInput,
+        status: "pending_payment",
+        tier: "basic",
+        currency: "EGP",
+        publishedAt: null,
+      });
+    }
+
+    const requiresPayment = gift.status === "pending_payment";
 
     // Attach uploaded media owned by this user
     const mediaIds = new Set<string>();

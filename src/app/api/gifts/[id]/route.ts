@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
+import { APP_CONFIG, isGiftFreeForUser } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
 import { findRemovedGiftMedia } from "@/lib/media-cleanup";
 import { hashSecretWord, safeExternalUrl } from "@/lib/security";
 import { deleteMediaObjects } from "@/lib/storage";
-import { updateGiftSchema } from "@/lib/validation";
+import { hasGiftNameMutation, updateGiftSchema } from "@/lib/validation";
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
@@ -65,6 +66,13 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
     }
 
     const data = parsed.data;
+    if (hasGiftNameMutation(gift, data)) {
+      return NextResponse.json(
+        { error: "لا يمكن تعديل اسم المرسل أو اسم المستلم بعد إنشاء الهدية" },
+        { status: 400 }
+      );
+    }
+
     if (data.clearSecretWord && gift.customSlug) {
       return NextResponse.json(
         { error: "لا يمكن إزالة كلمة السر أثناء استخدام رابط مخصص" },
@@ -76,17 +84,32 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
     if (data.templateId !== undefined) patch.templateId = data.templateId;
     if (data.senderGender !== undefined) patch.senderGender = data.senderGender;
     if (data.recipientGender !== undefined) patch.recipientGender = data.recipientGender;
-    if (data.senderName !== undefined) patch.senderName = data.senderName;
-    if (data.recipientName !== undefined) patch.recipientName = data.recipientName;
     if (data.secretWordHint !== undefined) patch.secretWordHint = data.secretWordHint?.trim() || null;
     if (data.songRef !== undefined) patch.songRef = data.songRef || null;
     if (data.unlockAt !== undefined) {
       patch.unlockAt = data.unlockAt ? new Date(data.unlockAt).toISOString() : null;
     }
     if (data.status !== undefined) {
-      // Prevent bypassing payment verification via PATCH on pending_payment gifts
+      // Prevent bypassing payment verification or admin suspension via PATCH
       if (gift.status === "pending_payment" && data.status === "active" && session.role !== "admin") {
         // Keep pending_payment until admin approves receipt
+      } else if (gift.status === "suspended" && session.role !== "admin") {
+        // Keep suspended until admin restores it
+      } else if (gift.status === "draft" && data.status === "active" && session.role !== "admin") {
+        const usedCount = await dbRepo.countUserUsedFreeGiftQuota(session.userId);
+        const claimedFree = isGiftFreeForUser(usedCount)
+          ? await dbRepo.claimFreeGiftSlot(session.userId, APP_CONFIG.pricing.freePromoGiftsPerUser)
+          : false;
+        if (claimedFree) {
+          patch.status = "active";
+          patch.tier = "free";
+          patch.currency = null;
+          patch.publishedAt = new Date().toISOString();
+        } else {
+          patch.status = "pending_payment";
+          patch.tier = "basic";
+          patch.currency = "EGP";
+        }
       } else {
         patch.status = data.status;
         if (data.status === "active" && !gift.publishedAt) {
@@ -132,7 +155,13 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
       await deleteMediaObjects(removedStorageKeys);
     }
     const { secretWordHash, ...rest } = updated;
-    return NextResponse.json({ gift: { ...rest, hasSecretWord: Boolean(secretWordHash) } });
+    const requiresPayment = updated.status === "pending_payment";
+    return NextResponse.json({
+      gift: { ...rest, hasSecretWord: Boolean(secretWordHash) },
+      requiresPayment,
+      amountEgp: requiresPayment ? APP_CONFIG.pricing.templatePriceEgp : 0,
+      checkoutUrl: requiresPayment ? `/checkout/${updated.id}` : null,
+    });
   } catch (err) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "يجب تسجيل الدخول أولاً" }, { status: 401 });

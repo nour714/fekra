@@ -103,6 +103,19 @@ export const updateGiftSchema = z.object({
   payload: giftPayloadSchema.optional(),
 });
 
+export function hasGiftNameMutation(
+  existing: { senderName: string; recipientName: string },
+  incoming: { senderName?: string; recipientName?: string }
+): boolean {
+  if (incoming.senderName !== undefined && incoming.senderName.trim() !== existing.senderName.trim()) {
+    return true;
+  }
+  if (incoming.recipientName !== undefined && incoming.recipientName.trim() !== existing.recipientName.trim()) {
+    return true;
+  }
+  return false;
+}
+
 export const unlockSchema = z.object({
   secretWord: z.string().trim().min(1, "اكتب كلمة السر").max(60),
 });
