@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Flag, Heart, Sparkles } from "lucide-react";
@@ -37,9 +37,36 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
   const [reportNote, setReportNote] = useState("");
   const [reportSent, setReportSent] = useState(false);
 
+  const songAudioRef = useRef<HTMLAudioElement | null>(null);
+  const openTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const audioEl = songAudioRef.current;
+    return () => {
+      if (openTimerRef.current !== null) {
+        window.clearTimeout(openTimerRef.current);
+      }
+      audioEl?.pause();
+    };
+  }, []);
+
   const handleOpenEnvelope = () => {
     setAudioAutoStart(true);
-    window.setTimeout(() => setOpened(true), 620);
+    // Start playback synchronously inside the envelope-tap gesture so mobile
+    // browsers (iOS Safari / Android Chrome) allow autoplay with sound.
+    const audioEl = songAudioRef.current;
+    if (audioEl && gift.songUrl) {
+      const playPromise = audioEl.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          // Browser blocked autoplay — AudioPlayer will stay in tap-to-play state
+        });
+      }
+    }
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current);
+    }
+    openTimerRef.current = window.setTimeout(() => setOpened(true), 620);
   };
 
   const submitReport = async (e: React.FormEvent) => {
@@ -68,6 +95,18 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
       className="relative min-h-[100dvh] w-full overflow-x-hidden"
       style={{ background: theme.gradientBackdrop, color: theme.text }}
     >
+      {gift.songUrl ? (
+        <audio
+          ref={songAudioRef}
+          src={gift.songUrl}
+          preload="auto"
+          loop
+          playsInline
+          aria-hidden="true"
+          className="hidden"
+        />
+      ) : null}
+
       <ParticleField style={theme.particleStyle} color={theme.accent} />
 
       {/* Always keep demo banner subtle at top when viewing /demo */}
@@ -149,6 +188,9 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                 subtitle={`مسجّلة من ${gift.senderName}`}
                 kind="voice"
                 theme={theme}
+                onPlayStart={() => {
+                  songAudioRef.current?.pause();
+                }}
               />
             ) : null}
 
@@ -159,7 +201,8 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                 subtitle="مقطوعة مرفقة مع هديتك"
                 kind="song"
                 theme={theme}
-                autoStartTrigger={audioAutoStart && !gift.voiceNoteUrl && !gift.payload.externalSongUrl}
+                externalAudioRef={songAudioRef}
+                autoStartTrigger={audioAutoStart}
               />
             ) : null}
 
@@ -167,7 +210,7 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
               <ExternalSongCard
                 url={gift.payload.externalSongUrl}
                 theme={theme}
-                autoPlay={audioAutoStart && !gift.voiceNoteUrl && !gift.songUrl}
+                autoPlay={audioAutoStart && !gift.songUrl}
               />
             ) : null}
 

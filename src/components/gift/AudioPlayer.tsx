@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { ExternalLink, Mic, Music, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import type { TemplateThemeTokens } from "@/lib/templates";
 
@@ -12,6 +12,8 @@ interface AudioPlayerProps {
   theme: TemplateThemeTokens;
   autoStartTrigger?: boolean;
   externalSongUrl?: string | null;
+  externalAudioRef?: RefObject<HTMLAudioElement | null>;
+  onPlayStart?: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -29,8 +31,14 @@ export function AudioPlayer({
   theme,
   autoStartTrigger = false,
   externalSongUrl,
+  externalAudioRef,
+  onPlayStart,
 }: AudioPlayerProps) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const internalAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioRef = externalAudioRef ?? internalAudioRef;
+  const onPlayStartRef = useRef(onPlayStart);
+  onPlayStartRef.current = onPlayStart;
+
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -40,7 +48,73 @@ export function AudioPlayer({
 
   useEffect(() => {
     const el = audioRef.current;
+    if (!el) return;
+
+    const syncFromElement = () => {
+      setPlaying(!el.paused && !el.ended);
+      setMuted(el.muted);
+      setCurrentTime(Number.isFinite(el.currentTime) ? el.currentTime : 0);
+      setDuration(Number.isFinite(el.duration) ? el.duration : 0);
+    };
+
+    const handleLoadedMetadata = () => {
+      setDuration(Number.isFinite(el.duration) ? el.duration : 0);
+    };
+    const handleTimeUpdate = () => {
+      setCurrentTime(Number.isFinite(el.currentTime) ? el.currentTime : 0);
+    };
+    const handleEnded = () => setPlaying(false);
+    const handlePlay = () => {
+      setPlaying(true);
+      setLoading(false);
+      setErrorMsg(null);
+      onPlayStartRef.current?.();
+    };
+    const handlePause = () => setPlaying(false);
+    const handleWaiting = () => setLoading(true);
+    const handlePlaying = () => {
+      setLoading(false);
+      setPlaying(true);
+    };
+    const handleError = () => {
+      setLoading(false);
+      setPlaying(false);
+      setErrorMsg("حدثت مشكلة في تحميل الصوت");
+    };
+
+    syncFromElement();
+
+    el.addEventListener("loadedmetadata", handleLoadedMetadata);
+    el.addEventListener("durationchange", handleLoadedMetadata);
+    el.addEventListener("timeupdate", handleTimeUpdate);
+    el.addEventListener("ended", handleEnded);
+    el.addEventListener("play", handlePlay);
+    el.addEventListener("pause", handlePause);
+    el.addEventListener("waiting", handleWaiting);
+    el.addEventListener("playing", handlePlaying);
+    el.addEventListener("error", handleError);
+
+    return () => {
+      el.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      el.removeEventListener("durationchange", handleLoadedMetadata);
+      el.removeEventListener("timeupdate", handleTimeUpdate);
+      el.removeEventListener("ended", handleEnded);
+      el.removeEventListener("play", handlePlay);
+      el.removeEventListener("pause", handlePause);
+      el.removeEventListener("waiting", handleWaiting);
+      el.removeEventListener("playing", handlePlaying);
+      el.removeEventListener("error", handleError);
+    };
+  }, [audioRef, src]);
+
+  useEffect(() => {
+    const el = audioRef.current;
     if (!el || !autoStartTrigger) return;
+    if (!el.paused && !el.ended) {
+      setPlaying(true);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setErrorMsg(null);
     el.play()
@@ -53,7 +127,7 @@ export function AudioPlayer({
         setPlaying(false);
         setLoading(false);
       });
-  }, [autoStartTrigger, src]);
+  }, [audioRef, autoStartTrigger, src]);
 
   const togglePlay = async () => {
     const el = audioRef.current;
@@ -103,23 +177,15 @@ export function AudioPlayer({
         color: theme.text,
       }}
     >
-      <audio
-        ref={audioRef}
-        src={src}
-        preload="metadata"
-        loop={kind === "song"}
-        playsInline
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
-        onEnded={() => setPlaying(false)}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onError={() => {
-          setLoading(false);
-          setPlaying(false);
-          setErrorMsg("حدثت مشكلة في تحميل الصوت");
-        }}
-      />
+      {!externalAudioRef ? (
+        <audio
+          ref={internalAudioRef}
+          src={src}
+          preload="metadata"
+          loop={kind === "song"}
+          playsInline
+        />
+      ) : null}
 
       <div className="flex items-center gap-3">
         <button
