@@ -8,10 +8,17 @@ import {
   Check,
   Eye,
   Lock,
+  Music,
   Sparkles,
   X,
 } from "lucide-react";
-import { AUDIO_LIBRARY, getAudioTrackById } from "@/lib/audio-library";
+import {
+  AUDIO_LIBRARY,
+  findCuratedSongByUrl,
+  getAudioTrackById,
+  getCuratedSongsForTemplate,
+  getDefaultCuratedSongForTemplate,
+} from "@/lib/audio-library";
 import { APP_CONFIG, isFreePromoActive } from "@/lib/config";
 import type { RecipientGender, SenderGender } from "@/lib/copy-gender";
 import type { RecipientGiftView } from "@/lib/db/types";
@@ -66,6 +73,7 @@ const STEPS = [
 
 function makeInitialDraft(templateId: string): DraftState {
   const tpl = getTemplateById(templateId);
+  const defaultSong = getDefaultCuratedSongForTemplate(tpl.id);
   return {
     templateId: tpl.id,
     senderGender: "male",
@@ -77,7 +85,7 @@ function makeInitialDraft(templateId: string): DraftState {
     customSlug: "",
     unlockAt: "",
     songRef: tpl.recommendedAudioId,
-    externalSongUrl: "",
+    externalSongUrl: defaultSong?.url || "",
     letterTitle: "رسالة من قلبي",
     letterBody: "",
     counterEnabled: true,
@@ -233,15 +241,23 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
 
   const applyTemplateDefaults = (templateId: string) => {
     const tpl = getTemplateById(templateId);
-    setDraft((prev) => ({
-      ...prev,
-      templateId: tpl.id,
-      songRef: tpl.recommendedAudioId,
-      counterLabel: prev.counterLabel || tpl.defaultCounterLabel,
-      revealWord: prev.revealWord || tpl.defaultRevealWord,
-      scratchText: prev.scratchText || tpl.defaultScratchText,
-      finalMessage: prev.finalMessage || tpl.defaultFinalMessage,
-    }));
+    const defaultSong = getDefaultCuratedSongForTemplate(tpl.id);
+    setDraft((prev) => {
+      const shouldReplaceExternal =
+        !prev.externalSongUrl.trim() || Boolean(findCuratedSongByUrl(prev.externalSongUrl));
+      return {
+        ...prev,
+        templateId: tpl.id,
+        songRef: tpl.recommendedAudioId,
+        externalSongUrl: shouldReplaceExternal
+          ? defaultSong?.url || ""
+          : prev.externalSongUrl,
+        counterLabel: prev.counterLabel || tpl.defaultCounterLabel,
+        revealWord: prev.revealWord || tpl.defaultRevealWord,
+        scratchText: prev.scratchText || tpl.defaultScratchText,
+        finalMessage: prev.finalMessage || tpl.defaultFinalMessage,
+      };
+    });
   };
 
   const livePreviewGift: RecipientGiftView = useMemo(() => {
@@ -806,6 +822,58 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                     يدعم روابط يوتيوب (عادي / موبايل / Shorts) وسبوتيفاي وأنغامي.
                   </span>
                 </label>
+              </div>
+
+              {/* Curated Expressive Songs for this Template */}
+              <div className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-muted)]/45 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Music className="h-4 w-4 text-[var(--accent-primary)]" />
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">
+                      أغاني مقترحة معبّرة عن هديتك
+                    </p>
+                  </div>
+                  {draft.externalSongUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => update("externalSongUrl", "")}
+                      className="text-xs font-semibold text-rose-700 hover:underline"
+                    >
+                      إزالة الأغنية
+                    </button>
+                  ) : null}
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {getCuratedSongsForTemplate(draft.templateId).map((song) => {
+                    const selected = draft.externalSongUrl.trim() === song.url;
+                    return (
+                      <button
+                        key={song.id}
+                        type="button"
+                        onClick={() => update("externalSongUrl", song.url)}
+                        className={`flex items-start justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-start transition-all ${
+                          selected
+                            ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/8 ring-1 ring-[var(--accent-primary)]/30"
+                            : "border-[var(--border-subtle)] bg-white hover:bg-[var(--surface-muted)]/60"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-[var(--text-primary)]">
+                            {song.titleAr} — {song.artistAr}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
+                            {song.moodAr}
+                          </p>
+                        </div>
+                        {selected ? (
+                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-white">
+                            <Check className="h-3 w-3" />
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <VoiceRecorder

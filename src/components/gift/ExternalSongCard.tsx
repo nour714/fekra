@@ -1,6 +1,7 @@
 "use client";
 
 import { ExternalLink, Music } from "lucide-react";
+import { findCuratedSongByUrl } from "@/lib/audio-library";
 import { parseExternalSong } from "@/lib/external-media";
 import type { TemplateThemeTokens } from "@/lib/templates";
 
@@ -13,10 +14,17 @@ interface ExternalSongCardProps {
 export function ExternalSongCard({ url, theme, autoPlay = false }: ExternalSongCardProps) {
   const parsed = parseExternalSong(url, { autoPlay });
   if (!parsed) return null;
+  const curated = findCuratedSongByUrl(url);
+  const heading = curated ? `${curated.titleAr} — ${curated.artistAr}` : parsed.labelAr;
+  const subtitle = curated
+    ? curated.moodAr
+    : parsed.embedUrl
+      ? "اضغط تشغيل للاستماع مباشرة داخل الهدية"
+      : "اضغط لفتح الأغنية والاستماع لها";
 
   return (
     <section
-      aria-label={parsed.labelAr}
+      aria-label={heading}
       className="overflow-hidden rounded-3xl border p-4 shadow-md sm:p-5"
       style={{
         backgroundColor: theme.surface,
@@ -25,20 +33,18 @@ export function ExternalSongCard({ url, theme, autoPlay = false }: ExternalSongC
       }}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <span
-            className="flex h-9 w-9 items-center justify-center rounded-full"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
             style={{ backgroundColor: theme.accent, color: theme.accentText }}
             aria-hidden="true"
           >
             <Music className="h-4 w-4" />
           </span>
-          <div>
-            <p className="text-sm font-bold">{parsed.labelAr}</p>
-            <p className="text-[11px]" style={{ color: theme.textMuted }}>
-              {parsed.embedUrl
-                ? "اضغط تشغيل للاستماع مباشرة داخل الهدية"
-                : "اضغط لفتح الأغنية والاستماع لها"}
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold">{heading}</p>
+            <p className="truncate text-[11px]" style={{ color: theme.textMuted }}>
+              {subtitle}
             </p>
           </div>
         </div>

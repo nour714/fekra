@@ -1,6 +1,10 @@
-import { getAudioTrackById } from "./audio-library";
+import { getAudioTrackById, getDefaultCuratedSongForTemplate } from "./audio-library";
 import type { RecipientGiftView } from "./db/types";
 import { safeExternalUrl } from "./security";
+
+function defaultDemoSongUrl(templateId: string): string | null {
+  return safeExternalUrl(getDefaultCuratedSongForTemplate(templateId)?.url);
+}
 
 export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
   "crimson-seal": {
@@ -67,7 +71,7 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
         "خوفك عليّا وحبك الصادق",
         "إن كل خطوة في المستقبل أحلى بيكي",
       ],
-      externalSongUrl: safeExternalUrl("https://open.spotify.com"),
+      externalSongUrl: defaultDemoSongUrl("crimson-seal"),
       showViralFooter: true,
       photos: [],
     },
@@ -106,6 +110,7 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
       finalTitle: "رسالة أخيرة",
       finalMessage: "كل نجمة في السماء بتفكرني إني أختارك تاني وتالت من أول وجديد.",
       reasons: ["هدوءك اللي بيريّحني", "سندك الحقيقي ليا", "ضحكنا على أبسط الحاجات", "إنك أصدق شخص عرفته"],
+      externalSongUrl: defaultDemoSongUrl("lavender-night"),
       showViralFooter: true,
       photos: [],
     },
@@ -145,6 +150,7 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
       finalTitle: "أمنيتي لكِ",
       finalMessage: "تبقى سنتك الجديدة كلها خطوات نجاح، ضحك من القلب، وناس بتقدّر طيبتك دايماً!",
       reasons: ["طاقتك اللي بتعدّي الكل بالفرحة", "قلبك الأبيض وذوقك العالي", "وقفتك جنبي في كل لحظة", "إنك دايماً بتعرفي تضحكيني"],
+      externalSongUrl: defaultDemoSongUrl("confetti-pop"),
       showViralFooter: true,
       photos: [],
     },
@@ -184,6 +190,7 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
       finalTitle: "كلمة أخيرة",
       finalMessage: "ربنا يوفقك في كل خطوة ويفضل ضهرنا في ضهر بعض طول العمر يا صاحبي.",
       reasons: ["جدعنتك اللي مش بتحتاج تطلبها", "ضحكنا في أسخف المواقف", "إنك بتقول الحق حتى لو صعب", "الثقة اللي بينا من سنين"],
+      externalSongUrl: defaultDemoSongUrl("polaroid-friends"),
       showViralFooter: true,
       photos: [],
     },
@@ -222,6 +229,7 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
       finalTitle: "دعوتنا لكِ",
       finalMessage: "ربنا يمتعك بالصحة والعافية ويبارك لنا في عمرك ويديمك سند وفرحة لقلوبنا دايماً.",
       reasons: ["دعواتك الصادقة قبل أي خطوة", "حنيتك اللي بتشيل كل تعبنا", "صبرك وكرمك مع الكل", "ريحتك وضحكتك في البيت"],
+      externalSongUrl: defaultDemoSongUrl("warm-linen"),
       showViralFooter: true,
       photos: [],
     },
@@ -260,6 +268,7 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
       finalTitle: "آخر كلمة",
       finalMessage: "غلاوتك عندي أكبر بكتير من أي خلاف عابر.",
       reasons: ["لأنك تستاهلي معاملة أهدى وأحنّ", "لأن ثقتك غالية عندي", "لأني فعلاً بتعلم من غلطتي"],
+      externalSongUrl: defaultDemoSongUrl("olive-branch"),
       showViralFooter: true,
       photos: [],
     },
@@ -298,6 +307,7 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
       finalTitle: "دعوتنا لصغيرنا",
       finalMessage: "اللهم احفظه بحفظك واكتب له أياماً كلها نور وصحة وطمأنينة.",
       reasons: ["أول بكاء ملأ القلب فرحة", "راحة صوت نفسه وهو نايم", "فرحة العيلة كلها بوصوله"],
+      externalSongUrl: defaultDemoSongUrl("baby-cloud"),
       showViralFooter: true,
       photos: [],
     },
@@ -343,6 +353,7 @@ export const DEMO_GIFTS: Record<string, RecipientGiftView> = {
         "لأن البدايات الجديدة دايماً أحلى بوجودك",
         "عشان 2027 تستاهل نبدأها بأمل وفرحة حقيقية",
       ],
+      externalSongUrl: defaultDemoSongUrl("new-year-spark"),
       showViralFooter: true,
       photos: [],
     },
