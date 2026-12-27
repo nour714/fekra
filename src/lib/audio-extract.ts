@@ -2,8 +2,18 @@ import { APP_CONFIG } from "./config";
 import { detectSupportedAudioMime } from "./image-compress";
 
 const VIDEO_EXTENSIONS = new Set(["mp4", "mov", "m4v", "webm", "mkv", "avi", "3gp", "ogv"]);
-const DIRECT_UPLOAD_AUDIO_MIMES = new Set<string>(APP_CONFIG.allowedAudioMime);
+const COMPACT_DIRECT_AUDIO_MIMES = new Set<string>([
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/mpeg",
+  "audio/webm",
+  "audio/aac",
+  "audio/ogg",
+]);
+const DIRECT_PASS_MAX_BYTES = 1_500_000; // Re-encode larger audio files or WAVs to compact MP3
 const MAX_RAW_VIDEO_BYTES = 150 * 1024 * 1024; // 150MB browser memory safeguard
+const MP3_SAMPLE_RATE = 32000; // Standard MPEG-1 Layer III (fast on mobile, rich voice & music)
+const MP3_BITRATE_KBPS = 64; // Mono 64kbps ≈ 128kbps stereo (~480KB/min, ~80% smaller than WAV)
 
 export interface ExtractedAudioResult {
   blob: Blob;
@@ -23,7 +33,7 @@ export function isVideoFile(file: Pick<File, "type" | "name">): boolean {
 }
 
 /**
- * Selects the highest quality mono 16-bit PCM sample rate that keeps the resulting
+ * Selects the highest quality mono 16-bit PCM sample rate that keeps fallback
  * WAV safely under `maxBytes` (44-byte WAV header + duration * sampleRate * 2 bytes).
  */
 export function selectAdaptiveSampleRate(durationSec: number, maxBytes: number): number {
@@ -38,8 +48,75 @@ export function selectAdaptiveSampleRate(durationSec: number, maxBytes: number):
   return 8000;
 }
 
+function float32ToInt16(samples: Float32Array): Int16Array {
+  const pcm = new Int16Array(samples.length);
+  for (let i = 0; i < samples.length; i += 1) {
+    const clamped = Math.max(-1, Math.min(1, samples[i] || 0));
+    pcm[i] = clamped < 0 ? Math.round(clamped * 0x8000) : Math.round(clamped * 0x7fff);
+  }
+  return pcm;
+}
+
 /**
- * Pure PCM 16-bit mono WAV encoder. Works identically in browsers and Node tests.
+ * Pure-JS mono MP3 encoder using @breezystack/lamejs.
+ * Yields periodically on browser main thread so mobile UI stays smooth while compressing.
+ */
+export async function encodeMonoFloat32ToMp3(
+  samples: Float32Array,
+  sampleRate: number = MP3_SAMPLE_RATE,
+  kbps: number = MP3_BITRATE_KBPS,
+  onProgress?: (percent: number) => void
+): Promise<Uint8Array> {
+  const { Mp3Encoder } = await import("@breezystack/lamejs");
+  const encoder = new Mp3Encoder(1, sampleRate, kbps);
+  const pcm = float32ToInt16(samples);
+
+  const frameBlock = 1152;
+  const yieldStride = frameBlock * 48; // ~1.7s of audio per UI yield
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  for (let i = 0; i < pcm.length; i += frameBlock) {
+    const slice = pcm.subarray(i, Math.min(i + frameBlock, pcm.length));
+    const encoded = encoder.encodeBuffer(slice);
+    if (encoded.length > 0) {
+      const copy = new Uint8Array(encoded.length);
+      copy.set(encoded);
+      chunks.push(copy);
+      totalBytes += copy.length;
+    }
+
+    if (i > 0 && i % yieldStride === 0) {
+      if (onProgress) {
+        onProgress(Math.min(98, Math.round((i / pcm.length) * 100)));
+      }
+      if (typeof window !== "undefined") {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      }
+    }
+  }
+
+  const tail = encoder.flush();
+  if (tail.length > 0) {
+    const copy = new Uint8Array(tail.length);
+    copy.set(tail);
+    chunks.push(copy);
+    totalBytes += copy.length;
+  }
+
+  const output = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.length;
+  }
+
+  onProgress?.(100);
+  return output;
+}
+
+/**
+ * Pure PCM 16-bit mono WAV encoder (automatic fallback if MP3 encoding is unavailable).
  */
 export function encodeMonoPcm16ToWav(samples: Float32Array, sampleRate: number): Uint8Array {
   const numSamples = samples.length;
@@ -123,10 +200,42 @@ async function probeMediaDuration(file: File): Promise<number> {
   });
 }
 
-async function decodeAndEncodeToWav(
+async function renderMonoSamples(
+  decoded: AudioBuffer,
+  clippedDuration: number,
+  sampleRate: number
+): Promise<Float32Array> {
+  const OfflineCtx = getOfflineAudioContextCtor();
+  if (!OfflineCtx) {
+    throw new Error("المتصفح لا يدعم معالجة الصوت.");
+  }
+
+  const frameCount = Math.max(1, Math.ceil(clippedDuration * sampleRate));
+  const offline = new OfflineCtx(1, frameCount, sampleRate);
+  const source = offline.createBufferSource();
+  source.buffer = decoded;
+
+  const gain = offline.createGain();
+  gain.gain.setValueAtTime(1, 0);
+  // Apply gentle fade-out when trimming a longer video/song
+  if (decoded.duration > clippedDuration + 0.2 && clippedDuration > 1) {
+    gain.gain.setValueAtTime(1, clippedDuration - 0.35);
+    gain.gain.linearRampToValueAtTime(0, clippedDuration);
+  }
+
+  source.connect(gain);
+  gain.connect(offline.destination);
+  source.start(0, 0, clippedDuration);
+
+  const rendered = await offline.startRendering();
+  return rendered.getChannelData(0);
+}
+
+async function decodeAndCompressAudio(
   file: File,
   maxDurationSec: number,
-  maxBytes: number
+  maxBytes: number,
+  onProgress?: (message: string) => void
 ): Promise<ExtractedAudioResult> {
   const AudioCtx = getAudioContextCtor();
   const OfflineCtx = getOfflineAudioContextCtor();
@@ -149,29 +258,9 @@ async function decodeAndEncodeToWav(
   }
 
   const clippedDuration = Math.min(decoded.duration, maxDurationSec);
-  const sampleRate = selectAdaptiveSampleRate(clippedDuration, maxBytes);
-  const frameCount = Math.max(1, Math.ceil(clippedDuration * sampleRate));
+  const monoData = await renderMonoSamples(decoded, clippedDuration, MP3_SAMPLE_RATE);
 
-  const offline = new OfflineCtx(1, frameCount, sampleRate);
-  const source = offline.createBufferSource();
-  source.buffer = decoded;
-
-  const gain = offline.createGain();
-  gain.gain.setValueAtTime(1, 0);
-  // Apply gentle fade-out when trimming a longer video/song
-  if (decoded.duration > maxDurationSec && clippedDuration > 1) {
-    gain.gain.setValueAtTime(1, clippedDuration - 0.35);
-    gain.gain.linearRampToValueAtTime(0, clippedDuration);
-  }
-
-  source.connect(gain);
-  gain.connect(offline.destination);
-  source.start(0, 0, clippedDuration);
-
-  const rendered = await offline.startRendering();
-  const monoData = rendered.getChannelData(0);
-
-  // Verify the rendered track isn't completely empty
+  // Verify the rendered track isn't completely silent
   let peak = 0;
   const stride = Math.max(1, Math.floor(monoData.length / 4000));
   for (let i = 0; i < monoData.length; i += stride) {
@@ -182,7 +271,39 @@ async function decodeAndEncodeToWav(
     throw new Error("هذا الفيديو صامت ولا يحتوي على صوت يمكن استخراجه.");
   }
 
-  const wavBytes = encodeMonoPcm16ToWav(monoData, sampleRate);
+  // Primary: encode to compact universal MP3 (~80% smaller than WAV, plays on 100% of phones)
+  try {
+    onProgress?.("جاري ضغط الصوت إلى MP3…");
+    const mp3Bytes = await encodeMonoFloat32ToMp3(
+      monoData,
+      MP3_SAMPLE_RATE,
+      MP3_BITRATE_KBPS,
+      (pct) => {
+        onProgress?.(`جاري ضغط الصوت… ${pct}%`);
+      }
+    );
+    if (mp3Bytes.byteLength > 0 && mp3Bytes.byteLength <= maxBytes) {
+      const mp3Copy = new Uint8Array(mp3Bytes.byteLength);
+      mp3Copy.set(mp3Bytes);
+      const blob = new Blob([mp3Copy], { type: "audio/mpeg" });
+      return {
+        blob,
+        extension: "mp3",
+        mimeType: "audio/mpeg",
+        durationSec: Math.max(1, Math.round(clippedDuration)),
+        wasExtractedFromVideo: isVideoFile(file),
+      };
+    }
+  } catch {
+    // Gracefully fall back to adaptive WAV below
+  }
+
+  const wavSampleRate = selectAdaptiveSampleRate(clippedDuration, maxBytes);
+  const wavSamples =
+    wavSampleRate === MP3_SAMPLE_RATE
+      ? monoData
+      : await renderMonoSamples(decoded, clippedDuration, wavSampleRate);
+  const wavBytes = encodeMonoPcm16ToWav(wavSamples, wavSampleRate);
   const wavCopy = new Uint8Array(wavBytes.byteLength);
   wavCopy.set(wavBytes);
   const blob = new Blob([wavCopy], { type: "audio/wav" });
@@ -291,9 +412,9 @@ async function fallbackCaptureVideoAudio(
 
 /**
  * Prepares an uploaded audio or video file for /api/media/upload:
- * - Directly passes through valid audio files within size & duration caps.
- * - Extracts audio client-side from video files (MP4, MOV, WebM, etc.) in ~1s
- *   or compresses/trims oversized audio files to fit cleanly under server limits.
+ * - Passes through already-compact audio files (<= 1.5MB and <= 90s) directly.
+ * - Extracts audio locally from video files (MP4, MOV, WebM, etc.) — the video
+ *   never leaves the device — and compresses the audio to a tiny universal MP3 (~480KB/min).
  */
 export async function extractAudioFromMediaFile(
   file: File,
@@ -316,8 +437,12 @@ export async function extractAudioFromMediaFile(
   const normalizedMime = (file.type || "").toLowerCase().split(";")[0]?.trim() || "";
   const videoInput = isVideoFile(file);
 
-  // Fast path: already a supported audio file within size & duration limits
-  if (!videoInput && DIRECT_UPLOAD_AUDIO_MIMES.has(normalizedMime) && file.size <= APP_CONFIG.quotas.maxVoiceBytes) {
+  // Fast path: already a compact compressed audio file within duration limits
+  if (
+    !videoInput &&
+    COMPACT_DIRECT_AUDIO_MIMES.has(normalizedMime) &&
+    file.size <= Math.min(DIRECT_PASS_MAX_BYTES, APP_CONFIG.quotas.maxVoiceBytes)
+  ) {
     const probedDuration = await probeMediaDuration(file);
     if (probedDuration === 0 || probedDuration <= maxDurationSec) {
       const ext = file.name.split(".").pop()?.toLowerCase() || "m4a";
@@ -332,11 +457,11 @@ export async function extractAudioFromMediaFile(
   }
 
   options.onProgress?.(
-    videoInput ? "جاري استخراج الصوت من الفيديو…" : "جاري تجهيز وضغط الملف الصوتي…"
+    videoInput ? "جاري استخراج الصوت من الفيديو…" : "جاري ضغط الملف الصوتي…"
   );
 
   try {
-    return await decodeAndEncodeToWav(file, maxDurationSec, maxBytes);
+    return await decodeAndCompressAudio(file, maxDurationSec, maxBytes, options.onProgress);
   } catch (err) {
     // Only fall back to live element capture when browser couldn't decode the video container directly
     if (videoInput) {

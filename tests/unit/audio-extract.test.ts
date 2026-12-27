@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  encodeMonoFloat32ToMp3,
   encodeMonoPcm16ToWav,
   isVideoFile,
   selectAdaptiveSampleRate,
@@ -7,7 +8,7 @@ import {
 import { APP_CONFIG } from "@/lib/config";
 import { verifyMagicBytes } from "@/lib/validation";
 
-describe("video-to-audio extraction helpers", () => {
+describe("video-to-audio extraction & MP3 compression helpers", () => {
   it("detects video files accurately while preserving audio-only files", () => {
     expect(isVideoFile({ name: "clip.mp4", type: "video/mp4" })).toBe(true);
     expect(isVideoFile({ name: "reel.mov", type: "video/quicktime" })).toBe(true);
@@ -19,7 +20,24 @@ describe("video-to-audio extraction helpers", () => {
     expect(isVideoFile({ name: "voice.m4a", type: "audio/mp4" })).toBe(false);
   });
 
-  it("picks an adaptive sample rate that keeps extracted WAV under server limit", () => {
+  it("compresses extracted mono audio to valid MP3 with ~80%+ size savings over WAV", async () => {
+    const sampleRate = 32000;
+    const durationSec = 5;
+    const samples = new Float32Array(sampleRate * durationSec);
+    for (let i = 0; i < samples.length; i += 1) {
+      samples[i] = 0.5 * Math.sin((2 * Math.PI * 440 * i) / sampleRate);
+    }
+
+    const wav = encodeMonoPcm16ToWav(samples, sampleRate);
+    const mp3 = await encodeMonoFloat32ToMp3(samples, sampleRate, 64);
+
+    expect(mp3.byteLength).toBeGreaterThan(1000);
+    // 5 seconds at 64kbps ≈ 40KB vs 320KB WAV (>80% smaller!)
+    expect(mp3.byteLength).toBeLessThan(wav.byteLength * 0.2);
+    expect(verifyMagicBytes(mp3, "audio/mpeg")).toBe(true);
+  });
+
+  it("picks an adaptive sample rate that keeps fallback WAV under server limit", () => {
     const maxTargetBytes = Math.floor(APP_CONFIG.quotas.maxVoiceBytes * 0.94);
 
     const shortRate = selectAdaptiveSampleRate(30, maxTargetBytes);
