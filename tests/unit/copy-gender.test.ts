@@ -27,4 +27,13 @@ describe("getGenderedCopy", () => {
     const copy = getGenderedCopy("neutral", "neutral");
     expect(copy.toPronoun).toBe("لك");
   });
+
+  it("formats Arabic reason counts with proper singular, dual, and plural grammar", () => {
+    const copy = getGenderedCopy("male", "female");
+    expect(copy.reasonsTitle(1)).toBe("سبب واحد يجعلني أحبكِ وأقدّركِ");
+    expect(copy.reasonsTitle(2)).toBe("سببان يجعلانني أحبكِ وأقدّركِ");
+    expect(copy.reasonsTitle(5)).toBe("5 أسباب تجعلني أحبكِ وأقدّركِ");
+    expect(copy.reasonsTitle(15)).toBe("15 سبباً يجعلني أحبكِ وأقدّركِ");
+    expect(copy.reasonsTitle(100)).toBe("100 سبب يجعلني أحبكِ وأقدّركِ");
+  });
 });

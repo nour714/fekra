@@ -93,6 +93,34 @@ body {
   }
 }
 
+@keyframes fairyTwinkle {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+@keyframes vinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes goldShimmer {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
 .animate-float-particle {
   animation-name: floatUp;
   animation-timing-function: linear;
@@ -103,12 +131,47 @@ body {
   animation: gentlePulse 2.8s ease-in-out infinite;
 }
 
+.animate-fairy-twinkle {
+  animation: fairyTwinkle 3.2s ease-in-out infinite;
+}
+
+.animate-vinyl-spin {
+  animation: vinylSpin 9s linear infinite;
+}
+
+.ny-gold-text {
+  background-image: linear-gradient(
+    115deg,
+    #d4a64a 0%,
+    #fff3ca 28%,
+    #ecc266 52%,
+    #fff7dc 75%,
+    #cfa045 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: goldShimmer 7s linear infinite;
+}
+
+.cotton-paper-grain {
+  background-image:
+    radial-gradient(rgba(120, 92, 48, 0.055) 1px, transparent 0),
+    radial-gradient(rgba(168, 29, 52, 0.025) 1px, transparent 0);
+  background-size: 18px 18px, 27px 27px;
+  background-position: 0 0, 9px 11px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .animate-float-particle,
-  .animate-seal-pulse {
+  .animate-seal-pulse,
+  .animate-fairy-twinkle,
+  .animate-vinyl-spin,
+  .ny-gold-text {
     animation: none !important;
   }
   * {

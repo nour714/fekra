@@ -10,6 +10,7 @@ import type { RecipientGiftView } from "@/lib/db/types";
 import { getTemplateById } from "@/lib/templates";
 import { GiftExperience } from "./GiftExperience";
 import { LiveCounter } from "./LiveCounter";
+import { NewYearBackdrop } from "./NewYearBackdrop";
 import { ParticleField } from "./ParticleField";
 
 interface GateState {
@@ -144,6 +145,7 @@ export function RecipientGateClient({ token }: { token: string }) {
   const template = getTemplateById(state.templateId);
   const theme = template.theme;
   const copy = getGenderedCopy(state.senderGender, state.recipientGender);
+  const isNewYear = template.id === "new-year-spark";
 
   // Time Capsule Locked Screen
   if (state.isCapsuleLocked && state.unlockAt) {
@@ -153,25 +155,50 @@ export function RecipientGateClient({ token }: { token: string }) {
         className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-4 py-12"
         style={{ background: theme.gradientBackdrop, color: theme.text }}
       >
-        <ParticleField style={theme.particleStyle} color={theme.accent} />
+        {isNewYear ? (
+          <NewYearBackdrop />
+        ) : (
+          <ParticleField style={theme.particleStyle} color={theme.accent} />
+        )}
         <div className="relative z-10 w-full max-w-lg space-y-6 text-center">
-          <div
-            className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 shadow-xl"
-            style={{
-              backgroundColor: theme.sealColor,
-              borderColor: theme.sealRim,
-              color: "#FFF7EB",
-            }}
-          >
-            <Clock className="h-8 w-8" aria-hidden="true" />
-          </div>
+          {isNewYear ? (
+            <div className="space-y-1">
+              <span
+                dir="ltr"
+                className="ny-gold-text tabular-nums block font-display text-5xl font-bold tracking-[0.22em] sm:text-6xl"
+              >
+                2027
+              </span>
+              <p className="font-script text-xl" style={{ color: theme.accent }}>
+                عدّاد ليلة العام الجديد
+              </p>
+            </div>
+          ) : (
+            <div
+              className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 shadow-xl"
+              style={{
+                backgroundColor: theme.sealColor,
+                borderColor: theme.sealRim,
+                color: "#FFF7EB",
+              }}
+            >
+              <Clock className="h-8 w-8" aria-hidden="true" />
+            </div>
+          )}
           <div className="space-y-2">
-            <h1 className="font-display text-3xl font-bold sm:text-4xl">كبسولة زمنية</h1>
+            <h1 className="font-display text-3xl font-bold sm:text-4xl">
+              {isNewYear ? "كبسولة ليلة رأس السنة" : "كبسولة زمنية"}
+            </h1>
             <p className="text-sm sm:text-base" style={{ color: theme.textMuted }}>
               {copy.capsuleWaiting}
             </p>
           </div>
-          <LiveCounter dateIso={state.unlockAt} label="موعد الفتح" theme={theme} />
+          <LiveCounter
+            dateIso={state.unlockAt}
+            label="موعد الفتح"
+            theme={theme}
+            variant={isNewYear ? "newyear" : "default"}
+          />
           <p className="text-xs" style={{ color: theme.textMuted }}>
             سيتم فتحها تلقائياً في موعدها:{` `}
             <span dir="ltr" className="font-semibold">
@@ -198,7 +225,11 @@ export function RecipientGateClient({ token }: { token: string }) {
       className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-4 py-12"
       style={{ background: theme.gradientBackdrop, color: theme.text }}
     >
-      <ParticleField style={theme.particleStyle} color={theme.accent} />
+      {isNewYear ? (
+        <NewYearBackdrop />
+      ) : (
+        <ParticleField style={theme.particleStyle} color={theme.accent} />
+      )}
 
       <motion.form
         key={`lock-card-${shakeCount}`}
@@ -234,7 +265,20 @@ export function RecipientGateClient({ token }: { token: string }) {
           <Lock className="h-7 w-7" />
         </motion.div>
 
-        <h1 className="font-display text-3xl font-bold">وصلتك هدية خاصة</h1>
+        {isNewYear ? (
+          <div className="mb-3">
+            <span
+              dir="ltr"
+              className="ny-gold-text tabular-nums block font-display text-4xl font-bold tracking-[0.22em]"
+            >
+              2027
+            </span>
+          </div>
+        ) : null}
+
+        <h1 className="font-display text-3xl font-bold">
+          {isNewYear ? "وصلتك هدية العام الجديد" : "وصلتك هدية خاصة"}
+        </h1>
         <p className="mt-2 text-sm leading-relaxed" style={{ color: theme.textMuted }}>
           {copy.secretPrompt}
         </p>

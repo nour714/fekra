@@ -12,6 +12,8 @@ interface ScratchCardProps {
   secretText: string;
   secretImageUrl?: string | null;
   theme: TemplateThemeTokens;
+  variant?: "default" | "newyear";
+  onReveal?: () => void;
 }
 
 export function ScratchCard({
@@ -21,10 +23,22 @@ export function ScratchCard({
   secretText,
   secretImageUrl,
   theme,
+  variant = "default",
+  onReveal,
 }: ScratchCardProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const [revealed, setRevealed] = useState(false);
+  const isNewYear = variant === "newyear";
+
+  const triggerReveal = () => {
+    if (revealed) return;
+    setRevealed(true);
+    onReveal?.();
+    if (typeof navigator !== "undefined" && navigator.vibrate) {
+      navigator.vibrate(25);
+    }
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -38,14 +52,22 @@ export function ScratchCard({
     if (!ctx) return;
 
     const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, theme.sealRim);
-    grad.addColorStop(0.5, theme.accent);
-    grad.addColorStop(1, theme.sealRim);
+    if (isNewYear) {
+      grad.addColorStop(0, "#C7973C");
+      grad.addColorStop(0.28, "#F8E09B");
+      grad.addColorStop(0.55, "#DFB252");
+      grad.addColorStop(0.82, "#FCE8B2");
+      grad.addColorStop(1, "#B8862E");
+    } else {
+      grad.addColorStop(0, theme.sealRim);
+      grad.addColorStop(0.5, theme.accent);
+      grad.addColorStop(1, theme.sealRim);
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
     // Subtle diagonal shimmer lines
-    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.strokeStyle = isNewYear ? "rgba(255,255,255,0.26)" : "rgba(255,255,255,0.18)";
     ctx.lineWidth = 2;
     for (let x = -h; x < w + h; x += 24) {
       ctx.beginPath();
@@ -54,12 +76,18 @@ export function ScratchCard({
       ctx.stroke();
     }
 
+    if (isNewYear) {
+      ctx.strokeStyle = "rgba(126, 20, 40, 0.32)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(10, 10, w - 20, h - 20);
+    }
+
     ctx.fillStyle = theme.accentText;
     ctx.font = "bold 18px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("اكشط هنا ✨", w / 2, h / 2);
-  }, [revealed, theme.accent, theme.accentText, theme.sealRim]);
+    ctx.fillText(isNewYear ? "اكشط أمنية ٢٠٢٧ ✨" : "اكشط هنا ✨", w / 2, h / 2);
+  }, [isNewYear, revealed, theme.accent, theme.accentText, theme.sealRim]);
 
   const checkProgress = () => {
     const canvas = canvasRef.current;
@@ -75,10 +103,7 @@ export function ScratchCard({
       if (data[i] < 128) cleared += 1;
     }
     if (total > 0 && cleared / total >= 0.42) {
-      setRevealed(true);
-      if (typeof navigator !== "undefined" && navigator.vibrate) {
-        navigator.vibrate(25);
-      }
+      triggerReveal();
     }
   };
 
@@ -99,12 +124,23 @@ export function ScratchCard({
   return (
     <section
       aria-label={title}
-      className="rounded-3xl border p-5 text-center shadow-lg sm:p-7"
-      style={{
-        backgroundColor: theme.surface,
-        borderColor: theme.surfaceBorder,
-        color: theme.text,
-      }}
+      className={`rounded-3xl border p-5 text-center sm:p-7 ${isNewYear ? "shadow-2xl backdrop-blur-md" : "shadow-lg"}`}
+      style={
+        isNewYear
+          ? {
+              background:
+                "linear-gradient(165deg, rgba(17, 32, 58, 0.88) 0%, rgba(9, 17, 34, 0.94) 100%)",
+              borderColor: "rgba(240, 204, 118, 0.36)",
+              color: theme.text,
+              boxShadow:
+                "0 22px 54px -16px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 244, 214, 0.14)",
+            }
+          : {
+              backgroundColor: theme.surface,
+              borderColor: theme.surfaceBorder,
+              color: theme.text,
+            }
+      }
     >
       <div className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: theme.accent }}>
         <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -168,7 +204,7 @@ export function ScratchCard({
       {!revealed ? (
         <button
           type="button"
-          onClick={() => setRevealed(true)}
+          onClick={triggerReveal}
           aria-label={revealAria}
           className="mt-3 text-xs font-medium underline underline-offset-4 opacity-85 hover:opacity-100"
           style={{ color: theme.accent }}

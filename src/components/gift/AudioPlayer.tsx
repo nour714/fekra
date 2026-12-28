@@ -4,6 +4,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ExternalLink, Mic, Music, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import type { TemplateThemeTokens } from "@/lib/templates";
+import { NewYearVinylPlayer } from "./NewYearVinylPlayer";
 
 interface AudioPlayerProps {
   src: string;
@@ -11,6 +12,7 @@ interface AudioPlayerProps {
   subtitle?: string;
   kind?: "song" | "voice";
   theme: TemplateThemeTokens;
+  variant?: "default" | "newyear";
   autoStartTrigger?: boolean;
   externalSongUrl?: string | null;
   externalAudioRef?: RefObject<HTMLAudioElement | null>;
@@ -30,6 +32,7 @@ export function AudioPlayer({
   subtitle,
   kind = "song",
   theme,
+  variant = "default",
   autoStartTrigger = false,
   externalSongUrl,
   externalAudioRef,
@@ -169,6 +172,44 @@ export function AudioPlayer({
   };
 
   const progressMax = duration > 0 ? duration : 1;
+
+  const handleRetry = () => {
+    audioRef.current?.load();
+    togglePlay();
+  };
+
+  if (variant === "newyear") {
+    return (
+      <>
+        {!externalAudioRef ? (
+          <audio
+            ref={internalAudioRef}
+            src={src}
+            preload="metadata"
+            loop={kind === "song"}
+            playsInline
+          />
+        ) : null}
+        <NewYearVinylPlayer
+          title={title}
+          subtitle={subtitle}
+          kind={kind}
+          theme={theme}
+          playing={playing}
+          muted={muted}
+          loading={loading}
+          errorMsg={errorMsg}
+          currentTime={currentTime}
+          duration={duration}
+          externalSongUrl={externalSongUrl}
+          onTogglePlay={togglePlay}
+          onToggleMute={toggleMute}
+          onSeek={handleSeek}
+          onRetry={handleRetry}
+        />
+      </>
+    );
+  }
 
   return (
     <div

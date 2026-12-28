@@ -14,6 +14,8 @@ import { ExternalSongCard } from "./ExternalSongCard";
 import { FinalMessageOverlay } from "./FinalMessageOverlay";
 import { GiftCardMotion } from "./GiftCardMotion";
 import { LiveCounter } from "./LiveCounter";
+import { NewYearBackdrop } from "./NewYearBackdrop";
+import { NewYearEnvelope } from "./NewYearEnvelope";
 import { ParticleField } from "./ParticleField";
 import { PhotoGallery } from "./PhotoGallery";
 import { ScratchCard } from "./ScratchCard";
@@ -29,8 +31,11 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
   const template = getTemplateById(gift.templateId);
   const theme = template.theme;
   const copy = getGenderedCopy(gift.senderGender, gift.recipientGender);
+  const isNewYear = template.id === "new-year-spark";
+  const giftVariant = isNewYear ? "newyear" : "default";
 
   const [opened, setOpened] = useState(false);
+  const [burstSignal, setBurstSignal] = useState(0);
   const [audioAutoStart, setAudioAutoStart] = useState(false);
   const [finalOpen, setFinalOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -79,10 +84,16 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
         });
       }
     }
+    if (isNewYear) {
+      setBurstSignal((n) => n + 1);
+    }
     if (openTimerRef.current !== null) {
       window.clearTimeout(openTimerRef.current);
     }
-    openTimerRef.current = window.setTimeout(() => setOpened(true), 620);
+    openTimerRef.current = window.setTimeout(
+      () => setOpened(true),
+      isNewYear ? 920 : 620
+    );
   };
 
   const submitReport = async (e: React.FormEvent) => {
@@ -134,7 +145,15 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
         />
       ) : null}
 
-      <ParticleField style={theme.particleStyle} color={theme.accent} />
+      {isNewYear ? (
+        <NewYearBackdrop
+          contained={previewMode}
+          burstSignal={burstSignal}
+          hasTopBanner={gift.isDemo && !previewMode}
+        />
+      ) : (
+        <ParticleField style={theme.particleStyle} color={theme.accent} />
+      )}
 
       {/* Always keep demo banner subtle at top when viewing /demo */}
       {gift.isDemo && !previewMode ? (
@@ -160,19 +179,37 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
       <main
         id="main-content"
         className={`relative z-10 mx-auto w-full max-w-2xl px-4 ${
-          opened ? "py-10 sm:py-14" : "flex min-h-[calc(100dvh-48px)] items-center justify-center py-12"
+          opened
+            ? isNewYear
+              ? "pb-12 pt-14 sm:pb-16 sm:pt-16"
+              : "py-10 sm:py-14"
+            : `flex min-h-[calc(100dvh-48px)] items-center justify-center ${
+                isNewYear ? "pb-12 pt-16 sm:py-14" : "py-12"
+              }`
         }`}
       >
         {!opened ? (
-          <WaxEnvelope
-            theme={theme}
-            senderName={gift.senderName}
-            recipientName={gift.recipientName}
-            greetingLine={copy.envelopeGreeting(gift.recipientName)}
-            tapLabel={copy.tapToOpen}
-            onOpen={handleOpenEnvelope}
-            compact={previewMode}
-          />
+          isNewYear ? (
+            <NewYearEnvelope
+              theme={theme}
+              senderName={gift.senderName}
+              recipientName={gift.recipientName}
+              greetingLine={copy.envelopeGreeting(gift.recipientName)}
+              tapLabel={copy.tapToOpen}
+              onOpen={handleOpenEnvelope}
+              compact={previewMode}
+            />
+          ) : (
+            <WaxEnvelope
+              theme={theme}
+              senderName={gift.senderName}
+              recipientName={gift.recipientName}
+              greetingLine={copy.envelopeGreeting(gift.recipientName)}
+              tapLabel={copy.tapToOpen}
+              onOpen={handleOpenEnvelope}
+              compact={previewMode}
+            />
+          )
         ) : (
           <motion.div
             initial={{ opacity: 0, y: 18 }}
@@ -184,8 +221,37 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
               initial={{ opacity: 0, y: -12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-              className="space-y-2 text-center"
+              className={`space-y-2 text-center ${isNewYear ? "pt-6 sm:pt-8" : ""}`}
             >
+              {isNewYear ? (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.55 }}
+                  className="mb-1 inline-flex items-center gap-2.5"
+                >
+                  <span
+                    className="h-px w-8 opacity-65"
+                    style={{
+                      background: `linear-gradient(90deg, transparent, ${theme.accent})`,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span
+                    dir="ltr"
+                    className="ny-gold-text tabular-nums font-display text-3xl font-bold tracking-[0.22em] sm:text-4xl"
+                  >
+                    2027
+                  </span>
+                  <span
+                    className="h-px w-8 opacity-65"
+                    style={{
+                      background: `linear-gradient(270deg, transparent, ${theme.accent})`,
+                    }}
+                    aria-hidden="true"
+                  />
+                </motion.div>
+              ) : null}
               <motion.p
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -222,13 +288,14 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
               />
             </motion.header>
 
-            <GiftCardMotion immediate delay={0.12} tilt={-0.6}>
+            <GiftCardMotion immediate delay={0.12} tilt={isNewYear ? 0 : -0.6}>
               <TypewriterLetter
                 title={gift.payload.letterTitle || copy.typewriterTitle}
                 body={gift.payload.letterBody}
                 senderName={gift.senderName}
                 readAllLabel={copy.readAllLabel}
                 theme={theme}
+                variant={giftVariant}
               />
             </GiftCardMotion>
 
@@ -238,6 +305,8 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                   dateIso={gift.payload.counterDate}
                   label={gift.payload.counterLabel}
                   theme={theme}
+                  variant={giftVariant}
+                  onZeroReached={isNewYear ? () => setBurstSignal((n) => n + 1) : undefined}
                 />
               </GiftCardMotion>
             ) : null}
@@ -250,6 +319,7 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                   subtitle={`مرفقة من ${gift.senderName}`}
                   kind="voice"
                   theme={theme}
+                  variant={giftVariant}
                   externalAudioRef={voiceAudioRef}
                   autoStartTrigger={audioAutoStart}
                   onPlayStart={() => {
@@ -267,6 +337,7 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                   subtitle="مقطوعة مرفقة مع هديتك"
                   kind="song"
                   theme={theme}
+                  variant={giftVariant}
                   externalAudioRef={songAudioRef}
                   autoStartTrigger={audioAutoStart && !gift.voiceNoteUrl}
                   onPlayStart={() => {
@@ -281,6 +352,7 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                 <ExternalSongCard
                   url={gift.payload.externalSongUrl}
                   theme={theme}
+                  variant={giftVariant}
                   autoPlay={audioAutoStart && !gift.voiceNoteUrl && !gift.songUrl}
                 />
               </GiftCardMotion>
@@ -293,6 +365,7 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                   title={copy.galleryTitle}
                   revealWord={gift.payload.revealWord}
                   theme={theme}
+                  variant={giftVariant}
                 />
               </GiftCardMotion>
             ) : null}
@@ -306,6 +379,8 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                   secretText={gift.payload.scratchText}
                   secretImageUrl={gift.scratchImageUrl}
                   theme={theme}
+                  variant={giftVariant}
+                  onReveal={isNewYear ? () => setBurstSignal((n) => n + 1) : undefined}
                 />
               </GiftCardMotion>
             ) : null}
@@ -323,9 +398,16 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                     backgroundColor: theme.sealColor,
                     color: "#FFF7EB",
                     border: `2px solid ${theme.sealRim}`,
+                    boxShadow: isNewYear
+                      ? "0 16px 38px -8px rgba(159, 25, 48, 0.65), 0 0 24px rgba(243, 211, 126, 0.28)"
+                      : undefined,
                   }}
                 >
-                  <Heart className="h-5 w-5 fill-current" aria-hidden="true" />
+                  {isNewYear ? (
+                    <Sparkles className="h-5 w-5 text-[#F3D37E]" aria-hidden="true" />
+                  ) : (
+                    <Heart className="h-5 w-5 fill-current" aria-hidden="true" />
+                  )}
                   <span>{gift.payload.finalTitle || copy.finalButtonLabel}</span>
                 </motion.button>
               </GiftCardMotion>
@@ -334,11 +416,21 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
             {/* Viral Loop Footer */}
             {gift.payload.showViralFooter !== false && !previewMode ? (
               <footer
-                className="mt-12 rounded-3xl border px-5 py-5 text-center backdrop-blur-sm"
-                style={{
-                  backgroundColor: theme.surface + "cc",
-                  borderColor: theme.surfaceBorder,
-                }}
+                className={`mt-12 rounded-3xl border px-5 py-5 text-center backdrop-blur-md ${
+                  isNewYear ? "shadow-2xl" : ""
+                }`}
+                style={
+                  isNewYear
+                    ? {
+                        background:
+                          "linear-gradient(165deg, rgba(17, 32, 58, 0.86) 0%, rgba(9, 17, 34, 0.92) 100%)",
+                        borderColor: "rgba(240, 204, 118, 0.34)",
+                      }
+                    : {
+                        backgroundColor: theme.surface + "cc",
+                        borderColor: theme.surfaceBorder,
+                      }
+                }
               >
                 <p className="text-xs sm:text-sm" style={{ color: theme.textMuted }}>
                   صُنعت بكل حب عبر{" "}
@@ -383,6 +475,7 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
         reasonsTitle={copy.reasonsTitle(gift.payload.reasons?.length || 0)}
         showViralCta={gift.payload.showViralFooter !== false && !previewMode}
         theme={theme}
+        variant={giftVariant}
       />
 
       {reportOpen ? (

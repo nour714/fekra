@@ -22,6 +22,18 @@ export interface GenderedCopy {
   sentWith: (senderName: string) => string;
 }
 
+function formatArabicReasons(
+  count: number,
+  forms: { singular: string; dual: string; plural: string }
+): string {
+  const n = Math.max(0, Math.floor(count));
+  if (n === 1) return `سبب واحد ${forms.singular}`;
+  if (n === 2) return `سببان ${forms.dual}`;
+  if (n >= 3 && n <= 10) return `${n} أسباب ${forms.plural}`;
+  if (n % 100 === 0 && n > 0) return `${n} سبب ${forms.singular}`;
+  return `${n} سبباً ${forms.singular}`;
+}
+
 export function getGenderedCopy(
   senderGender: SenderGender,
   recipientGender: RecipientGender
@@ -51,7 +63,12 @@ export function getGenderedCopy(
       scratchRevealAria: "اكشف مفاجأة بطاقة الخدش",
       voiceNoteLabel: "رسالة صوتية خاصة لكَ",
       finalButtonLabel: "رسالة أخيرة",
-      reasonsTitle: (count) => `${count} سبباً يجعلني أقدّرك`,
+      reasonsTitle: (count) =>
+        formatArabicReasons(count, {
+          singular: "يجعلني أقدّرك",
+          dual: "يجعلانني أقدّرك",
+          plural: "تجعلني أقدّرك",
+        }),
       sentWith: (sender) => `${fromWord} ${sender}`,
     };
   }
@@ -74,7 +91,12 @@ export function getGenderedCopy(
       scratchRevealAria: "اكشف مفاجأة بطاقة الخدش",
       voiceNoteLabel: "رسالة صوتية خاصة لكم",
       finalButtonLabel: "رسالة أخيرة",
-      reasonsTitle: (count) => `${count} سبباً يجعلني أعتزّ بكم`,
+      reasonsTitle: (count) =>
+        formatArabicReasons(count, {
+          singular: "يجعلني أعتزّ بكم",
+          dual: "يجعلانني أعتزّ بكم",
+          plural: "تجعلني أعتزّ بكم",
+        }),
       sentWith: (sender) => `${fromWord} ${sender}`,
     };
   }
@@ -97,7 +119,12 @@ export function getGenderedCopy(
       scratchRevealAria: "اكشف مفاجأة بطاقة الخدش",
       voiceNoteLabel: "رسالة صوتية مرفقة",
       finalButtonLabel: "رسالة أخيرة",
-      reasonsTitle: (count) => `${count} سبباً لوجودك في حياتي`,
+      reasonsTitle: (count) =>
+        formatArabicReasons(count, {
+          singular: "لوجودك في حياتي",
+          dual: "لوجودك في حياتي",
+          plural: "لوجودك في حياتي",
+        }),
       sentWith: (sender) => `${fromWord} ${sender}`,
     };
   }
@@ -120,7 +147,12 @@ export function getGenderedCopy(
     scratchRevealAria: "اكشفي مفاجأة بطاقة الخدش",
     voiceNoteLabel: "رسالة صوتية خاصة لكِ",
     finalButtonLabel: "رسالة أخيرة",
-    reasonsTitle: (count) => `${count} سبباً يجعلني أحبكِ وأقدّركِ`,
+    reasonsTitle: (count) =>
+      formatArabicReasons(count, {
+        singular: "يجعلني أحبكِ وأقدّركِ",
+        dual: "يجعلانني أحبكِ وأقدّركِ",
+        plural: "تجعلني أحبكِ وأقدّركِ",
+      }),
     sentWith: (sender) => `${fromWord} ${sender}`,
   };
 }

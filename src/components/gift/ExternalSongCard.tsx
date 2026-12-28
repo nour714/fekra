@@ -1,36 +1,50 @@
 "use client";
 
 import { ExternalLink, Music } from "lucide-react";
-import { findCuratedSongByUrl } from "@/lib/audio-library";
 import { parseExternalSong } from "@/lib/external-media";
 import type { TemplateThemeTokens } from "@/lib/templates";
 
 interface ExternalSongCardProps {
   url: string;
   theme: TemplateThemeTokens;
+  variant?: "default" | "newyear";
   autoPlay?: boolean;
 }
 
-export function ExternalSongCard({ url, theme, autoPlay = false }: ExternalSongCardProps) {
+export function ExternalSongCard({
+  url,
+  theme,
+  variant = "default",
+  autoPlay = false,
+}: ExternalSongCardProps) {
   const parsed = parseExternalSong(url, { autoPlay });
   if (!parsed) return null;
-  const curated = findCuratedSongByUrl(url);
-  const heading = curated ? `${curated.titleAr} — ${curated.artistAr}` : parsed.labelAr;
-  const subtitle = curated
-    ? curated.moodAr
-    : parsed.embedUrl
-      ? "اضغط تشغيل للاستماع مباشرة داخل الهدية"
-      : "اضغط لفتح الأغنية والاستماع لها";
+  const isNewYear = variant === "newyear";
+  const heading = parsed.labelAr;
+  const subtitle = parsed.embedUrl
+    ? "اضغط تشغيل للاستماع مباشرة داخل الهدية"
+    : "اضغط لفتح الأغنية والاستماع لها";
 
   return (
     <section
       aria-label={heading}
-      className="overflow-hidden rounded-3xl border p-4 shadow-md sm:p-5"
-      style={{
-        backgroundColor: theme.surface,
-        borderColor: theme.surfaceBorder,
-        color: theme.text,
-      }}
+      className={`overflow-hidden rounded-3xl border p-4 sm:p-5 ${
+        isNewYear ? "shadow-2xl backdrop-blur-md" : "shadow-md"
+      }`}
+      style={
+        isNewYear
+          ? {
+              background:
+                "linear-gradient(165deg, rgba(17, 32, 58, 0.88) 0%, rgba(9, 17, 34, 0.94) 100%)",
+              borderColor: "rgba(240, 204, 118, 0.36)",
+              color: theme.text,
+            }
+          : {
+              backgroundColor: theme.surface,
+              borderColor: theme.surfaceBorder,
+              color: theme.text,
+            }
+      }
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">

@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { Heart, Sparkles, X } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import type { TemplateThemeTokens } from "@/lib/templates";
+import { NewYearBackdrop } from "./NewYearBackdrop";
 import { ParticleField } from "./ParticleField";
 
 interface FinalMessageOverlayProps {
@@ -17,6 +18,7 @@ interface FinalMessageOverlayProps {
   reasonsTitle: string;
   showViralCta: boolean;
   theme: TemplateThemeTokens;
+  variant?: "default" | "newyear";
 }
 
 export function FinalMessageOverlay({
@@ -28,8 +30,10 @@ export function FinalMessageOverlay({
   reasonsTitle,
   showViralCta,
   theme,
+  variant = "default",
 }: FinalMessageOverlayProps) {
   const [showCtaCard, setShowCtaCard] = useState(false);
+  const isNewYear = variant === "newyear";
 
   useEffect(() => {
     if (!open) {
@@ -50,7 +54,11 @@ export function FinalMessageOverlay({
       aria-modal="true"
       aria-labelledby="final-msg-heading"
     >
-      <ParticleField style={theme.particleStyle} color={theme.accent} intense />
+      {isNewYear ? (
+        <NewYearBackdrop intense burstSignal={1} />
+      ) : (
+        <ParticleField style={theme.particleStyle} color={theme.accent} intense />
+      )}
 
       <div className="relative z-10 mx-auto max-w-xl">
         <div className="mb-4 flex justify-end">
@@ -69,27 +77,49 @@ export function FinalMessageOverlay({
           initial={{ opacity: 0, scale: 0.96, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="paper-grain rounded-3xl border p-7 text-center shadow-2xl sm:p-10"
+          className={`${isNewYear ? "cotton-paper-grain relative mt-12 pt-24 sm:mt-14 sm:pt-28" : "paper-grain"} rounded-3xl border p-7 text-center shadow-2xl sm:p-10`}
           style={{
             backgroundColor: theme.paperBg,
             color: theme.paperText,
-            borderColor: theme.sealRim + "77",
+            borderColor: isNewYear ? "#D7B05E" : theme.sealRim + "77",
           }}
         >
-          <motion.div
-            animate={{ scale: [1, 1.08, 1] }}
-            transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-            className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full shadow-lg"
-            style={{ backgroundColor: theme.sealColor, color: "#FFF7EB" }}
-            aria-hidden="true"
+          {isNewYear ? (
+            <>
+              <img
+                src="/templates/new-year-bow.webp"
+                alt=""
+                aria-hidden="true"
+                width={130}
+                height={158}
+                className="pointer-events-none absolute -top-14 left-1/2 z-20 w-24 -translate-x-1/2 select-none drop-shadow-[0_10px_14px_rgba(18,5,8,0.4)] sm:-top-16 sm:w-28"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-2.5 rounded-2xl border"
+                style={{ borderColor: "rgba(196, 152, 66, 0.5)" }}
+              />
+            </>
+          ) : (
+            <motion.div
+              animate={{ scale: [1, 1.08, 1] }}
+              transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+              className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full shadow-lg"
+              style={{ backgroundColor: theme.sealColor, color: "#FFF7EB" }}
+              aria-hidden="true"
+            >
+              {theme.particleStyle === "fireworks" ? (
+                <Sparkles className="h-7 w-7" />
+              ) : (
+                <Heart className="h-7 w-7 fill-current" />
+              )}
+            </motion.div>
+          )}
+          <h2
+            id="final-msg-heading"
+            className="font-display text-3xl font-bold sm:text-4xl"
+            style={isNewYear ? { color: "#7E1428" } : undefined}
           >
-            {theme.particleStyle === "fireworks" ? (
-              <Sparkles className="h-7 w-7" />
-            ) : (
-              <Heart className="h-7 w-7 fill-current" />
-            )}
-          </motion.div>
-          <h2 id="final-msg-heading" className="font-display text-3xl font-bold sm:text-4xl">
             {title}
           </h2>
           <p className="mt-4 whitespace-pre-line font-display text-xl leading-[2] sm:text-2xl">

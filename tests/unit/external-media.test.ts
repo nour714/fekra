@@ -1,13 +1,11 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  CURATED_TEMPLATE_SONGS,
-  findCuratedSongByUrl,
-  getDefaultCuratedSongForTemplate,
-} from "@/lib/audio-library";
+import { AUDIO_LIBRARY, getAudioTrackById } from "@/lib/audio-library";
 import { DEMO_GIFTS } from "@/lib/demo-gifts";
 import { parseExternalSong } from "@/lib/external-media";
-import { safeExternalUrl } from "@/lib/security";
 import { TEMPLATES } from "@/lib/templates";
+import { verifyMagicBytes } from "@/lib/validation";
 
 describe("parseExternalSong", () => {
   it("parses desktop, mobile, short, and Shorts YouTube URLs into youtube-nocookie embeds", () => {
@@ -40,24 +38,42 @@ describe("parseExternalSong", () => {
   });
 });
 
-describe("curated expressive songs per template", () => {
-  it("provides at least two valid embeddable YouTube songs for every template", () => {
+describe("built-in downloaded MP3 library per template", () => {
+  it("maps every template to a dedicated local MP3 file that exists and has valid MP3 headers", () => {
+    const seenTrackIds = new Set<string>();
     for (const tpl of TEMPLATES) {
-      const songs = CURATED_TEMPLATE_SONGS[tpl.id];
-      expect(songs, `Missing curated songs for ${tpl.id}`).toBeDefined();
-      expect(songs.length).toBeGreaterThanOrEqual(2);
+      const track = getAudioTrackById(tpl.recommendedAudioId);
+      expect(track, `Missing built-in track for ${tpl.id}`).toBeDefined();
+      seenTrackIds.add(track!.id);
 
-      for (const song of songs) {
-        expect(safeExternalUrl(song.url)).toBe(song.url);
-        const parsed = parseExternalSong(song.url);
-        expect(parsed?.provider).toBe("youtube");
-        expect(parsed?.embedUrl).toContain("https://www.youtube-nocookie.com/embed/");
-        expect(findCuratedSongByUrl(song.url)?.titleAr).toBe(song.titleAr);
-      }
+      const diskPath = path.resolve(process.cwd(), "public", track!.src.replace(/^\/+/, ""));
+      expect(fs.existsSync(diskPath), `Missing MP3 file on disk: ${diskPath}`).toBe(true);
 
-      const defaultSong = getDefaultCuratedSongForTemplate(tpl.id);
-      expect(defaultSong?.url).toBe(songs[0].url);
-      expect(DEMO_GIFTS[tpl.id]?.payload.externalSongUrl).toBe(songs[0].url);
+      const bytes = new Uint8Array(fs.readFileSync(diskPath));
+      expect(bytes.byteLength).toBeGreaterThan(100_000);
+      expect(verifyMagicBytes(bytes, "audio/mpeg")).toBe(true);
+
+      const demo = DEMO_GIFTS[tpl.id];
+      expect(demo?.songRef).toBe(track!.id);
+      expect(demo?.songUrl).toBe(track!.src);
+      expect(demo?.payload.externalSongUrl).toBeUndefined();
+    }
+
+    // All 8 templates have 8 distinct local studio tracks
+    expect(seenTrackIds.size).toBe(TEMPLATES.length);
+    expect(AUDIO_LIBRARY.length).toBe(8);
+  });
+
+  it("preserves legacy track ID aliases for existing saved gifts", () => {
+    for (const legacyId of [
+      "warm-piano",
+      "oud-breeze",
+      "lavender-musicbox",
+      "birthday-joy",
+      "friends-guitar",
+      "soft-horizon",
+    ]) {
+      expect(getAudioTrackById(legacyId)).toBeDefined();
     }
   });
 });
