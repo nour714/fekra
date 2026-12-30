@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
-import { CheckCircle2, Eye, EyeOff, KeyRound, Lock, Mail, Sparkles } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, KeyRound, Lock, Mail } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import {
   mapSupabaseAuthError,
@@ -18,7 +18,7 @@ interface AuthClientProps {
   devAuthEnabled: boolean;
 }
 
-type AuthMode = "signin" | "signup" | "magic" | "reset";
+type AuthMode = "signin" | "signup" | "reset";
 
 export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps) {
   const router = useRouter();
@@ -113,22 +113,6 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
           return;
         }
 
-        if (mode === "magic") {
-          const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
-          const { error: authErr } = await supabase.auth.signInWithOtp({
-            email: cleanEmail,
-            options: { emailRedirectTo: redirectTo },
-          });
-          if (authErr) {
-            setError(mapSupabaseAuthError(authErr));
-            return;
-          }
-          setNotice(
-            `أرسلنا رابط الدخول إلى ${cleanEmail}. افتح أحدث رسالة في بريدك واضغط الرابط للمتابعة.`
-          );
-          return;
-        }
-
         if (mode === "reset") {
           const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/reset-password")}`;
           const { error: authErr } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
@@ -172,14 +156,12 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
   const headingByMode: Record<AuthMode, string> = {
     signin: `سجّل دخولك إلى ${APP_CONFIG.brandNameAr}`,
     signup: `أنشئ حسابك في ${APP_CONFIG.brandNameAr}`,
-    magic: "الدخول برابط على البريد",
     reset: "تعيين أو استعادة كلمة السر",
   };
 
   const subtitleByMode: Record<AuthMode, string> = {
     signin: "ادخل بإيميلك وكلمة السر لحفظ هداياك وتعديلها ومشاركتها في أي وقت.",
     signup: "أنشئ حساباً جديداً خلال ثوانٍ لتحفظ هداياك وتتابع روابطها من أي جهاز.",
-    magic: "سنرسل لك رابط دخول لمرة واحدة على بريدك الإلكتروني بدون كلمة سر.",
     reset: "أدخل بريدك الإلكتروني لنرسل لك رابط تعيين كلمة سر جديدة لحسابك.",
   };
 
@@ -188,7 +170,6 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
     if (!supabaseEnabled) return "دخول سريع (تطوير محلي)";
     if (mode === "signin") return "تسجيل الدخول";
     if (mode === "signup") return "إنشاء الحساب";
-    if (mode === "magic") return "أرسل رابط الدخول";
     return "أرسل رابط تعيين كلمة السر";
   };
 
@@ -372,27 +353,16 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
               {submitLabel()}
             </button>
 
-            {supabaseEnabled ? (
+            {supabaseEnabled && mode === "reset" ? (
               <div className="border-t border-[var(--border-subtle)] pt-4 text-center">
-                {mode === "magic" || mode === "reset" ? (
-                  <button
-                    type="button"
-                    onClick={() => switchMode("signin")}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  >
-                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>العودة للدخول بكلمة السر</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => switchMode("magic")}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>أو الدخول برابط سحري على البريد (بدون كلمة سر)</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => switchMode("signin")}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>العودة للدخول بكلمة السر</span>
+                </button>
               </div>
             ) : null}
           </form>

@@ -53,7 +53,7 @@ export function mapSupabaseAuthError(err: AuthErrorLike | string | null | undefi
     msg.includes("invalid login credentials") ||
     msg.includes("invalid email or password")
   ) {
-    return "البريد الإلكتروني أو كلمة السر غير صحيحة. لو كنت أنشأت حسابك سابقاً بالرابط السحري بدون كلمة سر، استخدم «رابط الإيميل» أو «نسيت كلمة السر» لتعيين كلمة سر.";
+    return "البريد الإلكتروني أو كلمة السر غير صحيحة. لو نسيت كلمة السر أو لم تعيّن واحدة بعد، استخدم «نسيت كلمة السر» لتعيين كلمة سر جديدة.";
   }
 
   if (code.includes("email_not_confirmed") || msg.includes("email not confirmed")) {
