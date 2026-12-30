@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CheckCircle2, PauseCircle, Receipt, Trash2, XCircle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, PauseCircle, Receipt, Search, Trash2, XCircle } from "lucide-react";
 
 interface AdminOverview {
   totalGifts: number;
@@ -30,7 +30,7 @@ interface AdminOverview {
     note: string | null;
     createdAt: string;
   }>;
-  recentGifts: Array<{
+  gifts: Array<{
     id: string;
     publicToken: string;
     templateId: string;
@@ -46,6 +46,24 @@ export function AdminClient() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  const filteredGifts = useMemo(() => {
+    if (!data) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return data.gifts.filter((g) => {
+      if (statusFilter !== "all" && g.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        g.senderName.toLowerCase().includes(q) ||
+        g.recipientName.toLowerCase().includes(q) ||
+        g.templateId.toLowerCase().includes(q) ||
+        g.publicToken.toLowerCase().includes(q) ||
+        g.status.toLowerCase().includes(q)
+      );
+    });
+  }, [data, searchQuery, statusFilter]);
 
   const load = async () => {
     const res = await fetch("/api/admin/overview", { cache: "no-store" });
@@ -246,7 +264,43 @@ export function AdminClient() {
       </section>
 
       <section className="rounded-3xl border border-[var(--border-subtle)] bg-white p-6">
-        <h2 className="mb-4 font-display text-2xl font-bold">أحدث الهدايا</h2>
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="font-display text-2xl font-bold">
+            جميع الهدايا ({filteredGifts.length}
+            {filteredGifts.length !== data.gifts.length ? ` من ${data.gifts.length}` : ""})
+          </h2>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="بحث بالمرسل أو المستلم أو القالب…"
+                aria-label="بحث في جميع الهدايا"
+                className="min-h-[40px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] ps-9 pe-3 text-xs outline-none transition-colors focus:border-[var(--accent-primary)] sm:w-64"
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="تصفية حسب الحالة"
+              className="min-h-[40px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--accent-primary)]"
+            >
+              <option value="all">كل الحالات ({data.gifts.length})</option>
+              <option value="active">نشطة (active)</option>
+              <option value="pending_payment">بانتظار الدفع (pending_payment)</option>
+              <option value="suspended">موقوفة (suspended)</option>
+              <option value="draft">مسودة (draft)</option>
+            </select>
+          </div>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-start text-sm">
             <thead>
@@ -255,34 +309,51 @@ export function AdminClient() {
                 <th className="py-2 text-start">القالب</th>
                 <th className="py-2 text-start">الحالة</th>
                 <th className="py-2 text-start">المشاهدات</th>
+                <th className="py-2 text-start">التاريخ</th>
                 <th className="py-2 text-start">إجراء</th>
               </tr>
             </thead>
             <tbody>
-              {data.recentGifts.map((g) => (
-                <tr key={g.id} className="border-b border-[var(--border-subtle)]/60">
-                  <td className="py-2.5 font-medium">
-                    {g.senderName} → {g.recipientName}
-                  </td>
-                  <td className="py-2.5 text-xs text-[var(--text-secondary)]">{g.templateId}</td>
-                  <td className="py-2.5 text-xs">{g.status}</td>
-                  <td className="tabular-nums py-2.5 text-xs">{g.viewCount}</td>
-                  <td className="py-2.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        runAction({
-                          action: g.status === "suspended" ? "restore_gift" : "suspend_gift",
-                          giftId: g.id,
-                        })
-                      }
-                      className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
-                    >
-                      {g.status === "suspended" ? "إعادة تفعيل" : "إيقاف"}
-                    </button>
+              {filteredGifts.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-xs text-[var(--text-secondary)]">
+                    لا توجد هدايا مطابقة.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredGifts.map((g) => (
+                  <tr key={g.id} className="border-b border-[var(--border-subtle)]/60">
+                    <td className="py-2.5 font-medium">
+                      {g.senderName} → {g.recipientName}
+                    </td>
+                    <td className="py-2.5 text-xs text-[var(--text-secondary)]">{g.templateId}</td>
+                    <td className="py-2.5 text-xs">{g.status}</td>
+                    <td className="tabular-nums py-2.5 text-xs">{g.viewCount}</td>
+                    <td className="whitespace-nowrap py-2.5 text-xs text-[var(--text-secondary)]" dir="ltr">
+                      {new Date(g.createdAt).toLocaleDateString("ar-EG", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </td>
+                    <td className="py-2.5">
+                      <button
+                        type="button"
+                        disabled={busyId === g.id}
+                        onClick={() =>
+                          runAction({
+                            action: g.status === "suspended" ? "restore_gift" : "suspend_gift",
+                            giftId: g.id,
+                          })
+                        }
+                        className="text-xs font-semibold text-[var(--accent-primary)] hover:underline disabled:opacity-50"
+                      >
+                        {g.status === "suspended" ? "إعادة تفعيل" : "إيقاف"}
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

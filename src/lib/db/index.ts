@@ -915,7 +915,7 @@ export const dbRepo = {
       OrderRecord & { giftToken: string; senderName: string; recipientName: string; receiptUrl: string }
     >;
     openReports: Array<ReportRecord & { giftToken: string; senderName: string }>;
-    recentGifts: Array<Pick<GiftRecord, "id" | "publicToken" | "templateId" | "status" | "senderName" | "recipientName" | "viewCount" | "createdAt">>;
+    gifts: Array<Pick<GiftRecord, "id" | "publicToken" | "templateId" | "status" | "senderName" | "recipientName" | "viewCount" | "createdAt">>;
   }> {
     if (shouldUseLocalStore()) {
       const db = await readLocalDb();
@@ -952,9 +952,8 @@ export const dbRepo = {
         totalMediaBytes: db.media.reduce((sum, m) => sum + m.byteSize, 0),
         pendingOrders,
         openReports,
-        recentGifts: nonDeleted
+        gifts: nonDeleted
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-          .slice(0, 20)
           .map((g) => ({
             id: g.id,
             publicToken: g.publicToken,
@@ -1007,7 +1006,7 @@ export const dbRepo = {
       .orderBy(desc(schema.reports.createdAt))
       .limit(50);
 
-    const recentRows = await db
+    const giftRows = await db
       .select({
         id: schema.gifts.id,
         publicToken: schema.gifts.publicToken,
@@ -1020,8 +1019,7 @@ export const dbRepo = {
       })
       .from(schema.gifts)
       .where(sql`${schema.gifts.status} != 'deleted'`)
-      .orderBy(desc(schema.gifts.createdAt))
-      .limit(20);
+      .orderBy(desc(schema.gifts.createdAt));
 
     return {
       totalGifts: stats?.totalGifts ?? 0,
@@ -1057,7 +1055,7 @@ export const dbRepo = {
         giftToken: r.giftToken,
         senderName: r.senderName,
       })),
-      recentGifts: recentRows.map((g) => ({
+      gifts: giftRows.map((g) => ({
         ...g,
         status: g.status as GiftStatus,
         createdAt: g.createdAt.toISOString(),
