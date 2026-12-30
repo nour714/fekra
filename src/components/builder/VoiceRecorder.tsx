@@ -84,9 +84,16 @@ export function VoiceRecorder({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = chosen.mimeType
-        ? new MediaRecorder(stream, { mimeType: chosen.mimeType })
-        : new MediaRecorder(stream);
+      const recorderOptions: MediaRecorderOptions = { audioBitsPerSecond: 32_000 };
+      if (chosen.mimeType) recorderOptions.mimeType = chosen.mimeType;
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, recorderOptions);
+      } catch {
+        recorder = chosen.mimeType
+          ? new MediaRecorder(stream, { mimeType: chosen.mimeType })
+          : new MediaRecorder(stream);
+      }
 
       chunksRef.current = [];
       secondsRef.current = 0;

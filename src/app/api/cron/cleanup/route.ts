@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const cutoffIso = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const cutoffIso = new Date(Date.now() - 6 * 3600_000).toISOString();
   const orphans = await dbRepo.listOrphanMediaOlderThan(cutoffIso);
   if (orphans.length > 0) {
     await deleteMediaObjects(orphans.map((o) => o.storageKey));

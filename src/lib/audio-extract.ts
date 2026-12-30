@@ -10,10 +10,10 @@ const COMPACT_DIRECT_AUDIO_MIMES = new Set<string>([
   "audio/aac",
   "audio/ogg",
 ]);
-const DIRECT_PASS_MAX_BYTES = 1_500_000; // Re-encode larger audio files or WAVs to compact MP3
+const DIRECT_PASS_MAX_BYTES = 380_000; // Re-encode larger audio files or WAVs to compact MP3
 const MAX_RAW_VIDEO_BYTES = 150 * 1024 * 1024; // 150MB browser memory safeguard
-const MP3_SAMPLE_RATE = 32000; // Standard MPEG-1 Layer III (fast on mobile, rich voice & music)
-const MP3_BITRATE_KBPS = 64; // Mono 64kbps ≈ 128kbps stereo (~480KB/min, ~80% smaller than WAV)
+const MP3_SAMPLE_RATE = 32000; // Standard MPEG-1 Layer III (fast on mobile, clear voice & music)
+const MP3_BITRATE_KBPS = 40; // Mono 40kbps (~300KB/min, ~88% smaller than WAV, ~37% smaller than 64kbps)
 
 export interface ExtractedAudioResult {
   blob: Blob;
@@ -354,9 +354,16 @@ async function fallbackCaptureVideoAudio(
     const dest = ctx.createMediaStreamDestination();
     source.connect(dest);
 
-    const recorder = chosen.mimeType
-      ? new MediaRecorder(dest.stream, { mimeType: chosen.mimeType })
-      : new MediaRecorder(dest.stream);
+    const recorderOptions: MediaRecorderOptions = { audioBitsPerSecond: 32_000 };
+    if (chosen.mimeType) recorderOptions.mimeType = chosen.mimeType;
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(dest.stream, recorderOptions);
+    } catch {
+      recorder = chosen.mimeType
+        ? new MediaRecorder(dest.stream, { mimeType: chosen.mimeType })
+        : new MediaRecorder(dest.stream);
+    }
 
     const chunks: Blob[] = [];
     recorder.ondataavailable = (ev) => {

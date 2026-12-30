@@ -29,11 +29,11 @@ describe("video-to-audio extraction & MP3 compression helpers", () => {
     }
 
     const wav = encodeMonoPcm16ToWav(samples, sampleRate);
-    const mp3 = await encodeMonoFloat32ToMp3(samples, sampleRate, 64);
+    const mp3 = await encodeMonoFloat32ToMp3(samples, sampleRate);
 
     expect(mp3.byteLength).toBeGreaterThan(1000);
-    // 5 seconds at 64kbps ≈ 40KB vs 320KB WAV (>80% smaller!)
-    expect(mp3.byteLength).toBeLessThan(wav.byteLength * 0.2);
+    // 5 seconds at default 40kbps ≈ 25KB vs 320KB WAV (>88% smaller!)
+    expect(mp3.byteLength).toBeLessThan(wav.byteLength * 0.15);
     expect(verifyMagicBytes(mp3, "audio/mpeg")).toBe(true);
   });
 

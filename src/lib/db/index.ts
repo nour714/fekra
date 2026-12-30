@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import fs from "node:fs/promises";
@@ -655,13 +655,21 @@ export const dbRepo = {
   async listOrphanMediaOlderThan(cutoffIso: string): Promise<GiftMediaRecord[]> {
     if (shouldUseLocalStore()) {
       const db = await readLocalDb();
-      return db.media.filter((m) => m.giftId === null && m.createdAt < cutoffIso);
+      return db.media.filter(
+        (m) => m.giftId === null && m.kind !== "payment_receipt" && m.createdAt < cutoffIso
+      );
     }
     const db = getPgDb();
     const rows = await db
       .select()
       .from(schema.giftMedia)
-      .where(and(isNull(schema.giftMedia.giftId), lt(schema.giftMedia.createdAt, new Date(cutoffIso))));
+      .where(
+        and(
+          isNull(schema.giftMedia.giftId),
+          ne(schema.giftMedia.kind, "payment_receipt"),
+          lt(schema.giftMedia.createdAt, new Date(cutoffIso))
+        )
+      );
     return rows.map(mapMediaRow);
   },
 

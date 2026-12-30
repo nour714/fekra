@@ -96,7 +96,11 @@ export function CheckoutClient({ giftId }: { giftId: string }) {
     setUploading(true);
     setError(null);
     try {
-      const compressed = await compressImageFile(file, { maxDimension: 1400, quality: 0.85 });
+      const compressed = await compressImageFile(file, {
+        maxDimension: 1200,
+        quality: 0.75,
+        targetBytes: 220_000,
+      });
       const formData = new FormData();
       formData.append("file", compressed.blob, compressed.filename);
       formData.append("kind", "payment_receipt");
