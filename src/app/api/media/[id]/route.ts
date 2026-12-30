@@ -43,16 +43,24 @@ export async function GET(request: Request, ctx: RouteCtx) {
   }
 
   const rangeHeader = request.headers.get("range");
-  const result = await getMediaObject(media.storageKey, rangeHeader, media.byteSize);
+  let result;
+  try {
+    result = await getMediaObject(media.storageKey, rangeHeader, media.byteSize);
+  } catch (err) {
+    console.error("[api/media/get] storage fetch error:", err);
+    return NextResponse.json({ error: "تعذّر تحميل الملف حالياً" }, { status: 503 });
+  }
   if (!result) {
     return NextResponse.json({ error: "الملف غير موجود" }, { status: 404 });
   }
 
   const headers = new Headers();
   headers.set("Content-Type", media.mimeType);
-  headers.set("Content-Length", String(result.contentLength));
+  if (result.contentLength > 0) {
+    headers.set("Content-Length", String(result.contentLength));
+  }
   headers.set("Accept-Ranges", "bytes");
-  headers.set("Cache-Control", "private, max-age=300");
+  headers.set("Cache-Control", "private, max-age=86400, immutable");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   if (result.contentRange) {

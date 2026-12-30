@@ -2,15 +2,19 @@ import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
-  DeleteObjectCommand,
   DeleteObjectsCommand,
 } from "@aws-sdk/client-s3";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { del as blobDel, get as blobGet, put as blobPut } from "@vercel/blob";
+import { cookies } from "next/headers";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
   allowLocalDevStorage,
+  getSupabaseStorageBucket,
   hasR2Config,
+  hasSupabaseStorageConfig,
   hasVercelBlobConfig,
   isProductionRuntime,
 } from "../config";
@@ -34,6 +38,49 @@ function getR2Client(): { client: S3Client; bucket: string } {
     });
   }
   return { client: r2Client, bucket: process.env.R2_BUCKET_NAME! };
+}
+
+async function createSupabaseStorageClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (serviceRoleKey) {
+    return createClient(url, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  try {
+    const cookieStore = await cookies();
+    return createServerClient(url, anonKey, {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll();
+        },
+        setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            );
+          } catch {
+            // Ignored outside mutable cookie contexts
+          }
+        },
+      },
+    });
+  } catch {
+    return createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+}
+
+function encodeStoragePath(key: string): string {
+  return key
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
 }
 
 function assertSafeKey(key: string): string {
@@ -82,6 +129,86 @@ function sliceBufferForRange(fileBuf: Buffer, rangeHeader: string | null): GetMe
   };
 }
 
+async function fetchFromSupabaseStorage(
+  safeKey: string,
+  rangeHeader: string | null,
+  totalKnownSize?: number
+): Promise<GetMediaResult | null> {
+  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!.replace(/\/+$/, "");
+  const bucket = encodeURIComponent(getSupabaseStorageBucket());
+  const encodedKey = encodeStoragePath(safeKey);
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  const targetUrl = serviceRoleKey
+    ? `${baseUrl}/storage/v1/object/${bucket}/${encodedKey}`
+    : `${baseUrl}/storage/v1/object/public/${bucket}/${encodedKey}`;
+
+  const reqHeaders: Record<string, string> = {};
+  if (serviceRoleKey) {
+    reqHeaders.Authorization = `Bearer ${serviceRoleKey}`;
+    reqHeaders.apikey = serviceRoleKey;
+  }
+  if (rangeHeader) {
+    reqHeaders.Range = rangeHeader;
+  }
+
+  const res = await fetch(targetUrl, {
+    method: "GET",
+    headers: reqHeaders,
+    cache: "no-store",
+  });
+
+  if (res.status === 404 || res.status === 400) {
+    await res.body?.cancel().catch(() => {});
+    return null;
+  }
+
+  if (!res.ok || !res.body) {
+    await res.body?.cancel().catch(() => {});
+    throw new Error(`Supabase Storage fetch failed with HTTP ${res.status}`);
+  }
+
+  const headerLength = Number(res.headers.get("content-length"));
+  const contentLength =
+    Number.isFinite(headerLength) && headerLength > 0 ? headerLength : totalKnownSize ?? 0;
+  const contentRange = res.headers.get("content-range") || undefined;
+
+  return {
+    body: res.body as ReadableStream<Uint8Array>,
+    contentLength,
+    contentRange,
+    status: res.status === 206 || Boolean(contentRange) ? 206 : 200,
+  };
+}
+
+async function fetchFromVercelBlobSafe(
+  safeKey: string,
+  rangeHeader: string | null,
+  totalKnownSize?: number
+): Promise<GetMediaResult | null> {
+  try {
+    const res = await blobGet(safeKey, { access: "private" });
+    if (!res || res.statusCode !== 200 || !res.stream) return null;
+    if (rangeHeader) {
+      // Media items are capped <= 4MB; buffering for exact HTTP 206 byte range guarantees iOS Safari audio seek
+      const arrayBuf = await new Response(res.stream).arrayBuffer();
+      return sliceBufferForRange(Buffer.from(arrayBuf), rangeHeader);
+    }
+    return {
+      body: res.stream as ReadableStream<Uint8Array>,
+      contentLength: res.blob.size ?? totalKnownSize ?? 0,
+      status: 200,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    // Do not crash with unhandled 500 when a legacy Vercel Blob store is suspended or missing an object
+    if (msg.includes("403") || msg.includes("404") || msg.includes("suspended")) {
+      return null;
+    }
+    throw err;
+  }
+}
+
 export interface PutMediaParams {
   key: string;
   body: Buffer;
@@ -105,9 +232,24 @@ export async function putMediaObject(params: PutMediaParams): Promise<void> {
         Key: key,
         Body: params.body,
         ContentType: params.contentType,
-        CacheControl: "private, max-age=300",
+        CacheControl: "private, max-age=86400",
       })
     );
+    return;
+  }
+
+  if (hasSupabaseStorageConfig()) {
+    const supabase = await createSupabaseStorageClient();
+    const { error } = await supabase.storage
+      .from(getSupabaseStorageBucket())
+      .upload(key, params.body, {
+        contentType: params.contentType,
+        cacheControl: "31536000",
+        upsert: true,
+      });
+    if (error) {
+      throw new Error(`Supabase Storage upload failed: ${error.message}`);
+    }
     return;
   }
 
@@ -128,7 +270,7 @@ export async function putMediaObject(params: PutMediaParams): Promise<void> {
     return;
   }
 
-  throw new Error("Storage is not configured. Configure Vercel Blob or Cloudflare R2.");
+  throw new Error("Storage is not configured. Configure Cloudflare R2, Supabase Storage, or Vercel Blob.");
 }
 
 export async function getMediaObject(
@@ -165,19 +307,19 @@ export async function getMediaObject(
     }
   }
 
-  if (hasVercelBlobConfig()) {
-    const res = await blobGet(safeKey, { access: "private" });
-    if (!res || res.statusCode !== 200 || !res.stream) return null;
-    if (rangeHeader) {
-      // Media items are capped <= 2.5MB; buffering for exact HTTP 206 byte range guarantees iOS Safari audio seek
-      const arrayBuf = await new Response(res.stream).arrayBuffer();
-      return sliceBufferForRange(Buffer.from(arrayBuf), rangeHeader);
+  if (hasSupabaseStorageConfig()) {
+    const supaResult = await fetchFromSupabaseStorage(safeKey, rangeHeader, totalKnownSize);
+    if (supaResult) return supaResult;
+
+    // Fallback for legacy objects uploaded to Vercel Blob before switching to Supabase Storage
+    if (hasVercelBlobConfig()) {
+      return fetchFromVercelBlobSafe(safeKey, rangeHeader, totalKnownSize);
     }
-    return {
-      body: res.stream as ReadableStream<Uint8Array>,
-      contentLength: res.blob.size ?? totalKnownSize ?? 0,
-      status: 200,
-    };
+    return null;
+  }
+
+  if (hasVercelBlobConfig()) {
+    return fetchFromVercelBlobSafe(safeKey, rangeHeader, totalKnownSize);
   }
 
   if (allowLocalDevStorage() && !isProductionRuntime()) {
@@ -190,27 +332,11 @@ export async function getMediaObject(
     }
   }
 
-  throw new Error("Storage is not configured. Configure Vercel Blob or Cloudflare R2.");
+  throw new Error("Storage is not configured. Configure Cloudflare R2, Supabase Storage, or Vercel Blob.");
 }
 
 export async function deleteMediaObject(key: string): Promise<void> {
-  const safeKey = assertSafeKey(key);
-  if (hasR2Config()) {
-    const { client, bucket } = getR2Client();
-    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: safeKey }));
-    return;
-  }
-
-  if (hasVercelBlobConfig()) {
-    await blobDel(safeKey);
-    return;
-  }
-
-  if (allowLocalDevStorage() && !isProductionRuntime()) {
-    const fullPath = path.join(LOCAL_STORAGE_ROOT, safeKey);
-    await fs.rm(fullPath, { force: true });
-    return;
-  }
+  await deleteMediaObjects([key]);
 }
 
 export async function deleteMediaObjects(keys: string[]): Promise<void> {
@@ -230,8 +356,30 @@ export async function deleteMediaObjects(keys: string[]): Promise<void> {
     return;
   }
 
+  if (hasSupabaseStorageConfig()) {
+    try {
+      const supabase = await createSupabaseStorageClient();
+      await supabase.storage.from(getSupabaseStorageBucket()).remove(safeKeys);
+    } catch {
+      // Best-effort delete; do not fail user gift deletion on storage cleanup error
+    }
+
+    if (hasVercelBlobConfig()) {
+      try {
+        await blobDel(safeKeys);
+      } catch {
+        // Ignore if legacy Vercel Blob store is suspended or object is absent
+      }
+    }
+    return;
+  }
+
   if (hasVercelBlobConfig()) {
-    await blobDel(safeKeys);
+    try {
+      await blobDel(safeKeys);
+    } catch {
+      // Ignore if Vercel Blob store is suspended
+    }
     return;
   }
 

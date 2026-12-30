@@ -140,6 +140,7 @@ export async function POST(request: Request) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "يجب تسجيل الدخول أولاً لرفع الملفات" }, { status: 401 });
     }
+    console.error("[api/media/upload] upload error:", err);
     return NextResponse.json({ error: "فشل رفع الملف، حاول مرة أخرى" }, { status: 500 });
   }
 }
