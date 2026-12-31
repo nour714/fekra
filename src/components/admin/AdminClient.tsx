@@ -956,34 +956,35 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
               ) : null}
 
               <section className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 shadow-2xs sm:rounded-3xl sm:p-6">
-                <div className="mb-4 flex flex-col gap-3 sm:mb-5 xl:flex-row xl:items-center xl:justify-between">
-                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
-                    {[
-                      { id: "all", label: `الكل (${data.gifts.length})` },
-                      { id: "active", label: `نشطة (${data.activeGifts})` },
-                      { id: "pending_payment", label: `بانتظار الدفع (${data.pendingPaymentGifts})` },
-                      { id: "suspended", label: `موقوفة (${data.suspendedGifts})` },
-                    ].map((pill) => (
-                      <button
-                        key={pill.id}
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter(pill.id);
-                          setPage(1);
-                        }}
-                        className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
-                          statusFilter === pill.id
-                            ? "bg-[#1D0B13] text-white"
-                            : "bg-[var(--surface-canvas)] text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"
-                        }`}
-                      >
-                        {pill.label}
-                      </button>
-                    ))}
-                  </div>
+                <div className="mb-4 space-y-3 sm:mb-5">
+                  {/* Row 1: Filter pills + Search */}
+                  <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                      {[
+                        { id: "all", label: `الكل (${data.gifts.length})` },
+                        { id: "active", label: `نشطة (${data.activeGifts})` },
+                        { id: "pending_payment", label: `بانتظار الدفع (${data.pendingPaymentGifts})` },
+                        { id: "suspended", label: `موقوفة (${data.suspendedGifts})` },
+                      ].map((pill) => (
+                        <button
+                          key={pill.id}
+                          type="button"
+                          onClick={() => {
+                            setStatusFilter(pill.id);
+                            setPage(1);
+                          }}
+                          className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
+                            statusFilter === pill.id
+                              ? "bg-[#1D0B13] text-white"
+                              : "bg-[var(--surface-canvas)] text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"
+                          }`}
+                        >
+                          {pill.label}
+                        </button>
+                      ))}
+                    </div>
 
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <div className="relative flex-1 sm:flex-none">
+                    <div className="relative w-full lg:w-72 lg:shrink-0">
                       <Search
                         className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
                         aria-hidden="true"
@@ -997,55 +998,72 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                         }}
                         placeholder="بحث بالمرسل أو المستلم أو القالب…"
                         aria-label="بحث في جميع الهدايا"
-                        className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] ps-9 pe-3 text-xs outline-none focus:border-[var(--accent-primary)] focus:bg-white sm:min-h-[40px] sm:w-64"
+                        className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] ps-9 pe-3 text-xs outline-none focus:border-[var(--accent-primary)] focus:bg-white lg:min-h-[40px]"
                       />
                     </div>
+                  </div>
 
-                    <button
-                      type="button"
-                      disabled={busyId === "cleanup_abandoned"}
-                      onClick={() =>
-                        setPendingConfirm({
-                          title: "تنظيف الهدايا المهجورة والملفات اليتيمة؟",
-                          highlight: `الأقدم من ${cleanupHours} ساعات بدون دفع أو بإيصال مرفوض`,
-                          description:
-                            "سيتم حذف هذه الهدايا وجميع صورها وملفاتها نهائياً من قاعدة البيانات والتخزين لتوفير المساحة. لا يمكن التراجع عن هذا الإجراء.",
-                          confirmLabel: "نعم، ابدأ التنظيف",
-                          tone: "warning",
-                          payload: { action: "cleanup_abandoned" },
-                        })
-                      }
-                      className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50 sm:min-h-[40px]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>
-                        {busyId === "cleanup_abandoned"
-                          ? "جاري التنظيف…"
-                          : `تنظيف المهجورة (+${cleanupHours}س)`}
-                      </span>
-                    </button>
+                  {/* Row 2: Result count + Single-line Cleanup Actions */}
+                  <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)]/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      عرض{" "}
+                      <strong className="tabular-nums text-[var(--text-primary)]">
+                        {paginatedGifts.length}
+                      </strong>{" "}
+                      من أصل{" "}
+                      <strong className="tabular-nums text-[var(--text-primary)]">
+                        {filteredGifts.length.toLocaleString("en-US")}
+                      </strong>{" "}
+                      هدية
+                    </p>
 
-                    <button
-                      type="button"
-                      disabled={busyId === "cleanup_abandoned_now" || data.pendingPaymentGifts === 0}
-                      onClick={() =>
-                        setPendingConfirm({
-                          title: "تنظيف فوري لجميع هدايا «بانتظار الدفع»؟",
-                          highlight: `${data.pendingPaymentGifts} هدية بانتظار الدفع + الملفات اليتيمة (+15د)`,
-                          description:
-                            "سيتم حذف جميع هدايا «بانتظار الدفع» التي ليس لها إيصال قيد المراجعة فوراً (بدون انتظار مهلة الساعات) مع جميع صورها وملفاتها، بالإضافة للملفات اليتيمة الأقدم من 15 دقيقة، نهائياً من قاعدة البيانات والتخزين.",
-                          confirmLabel: "نعم، نظّف الكل الآن",
-                          tone: "danger",
-                          payload: { action: "cleanup_abandoned_now" },
-                        })
-                      }
-                      className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-rose-700 px-3.5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50 sm:min-h-[40px]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>
-                        {busyId === "cleanup_abandoned_now" ? "جاري التنظيف…" : "تنظيف الكل فوراً"}
-                      </span>
-                    </button>
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                      <button
+                        type="button"
+                        disabled={busyId === "cleanup_abandoned"}
+                        onClick={() =>
+                          setPendingConfirm({
+                            title: "تنظيف الهدايا المهجورة والملفات اليتيمة؟",
+                            highlight: `الأقدم من ${cleanupHours} ساعات بدون دفع أو بإيصال مرفوض`,
+                            description:
+                              "سيتم حذف هذه الهدايا وجميع صورها وملفاتها نهائياً من قاعدة البيانات والتخزين لتوفير المساحة. لا يمكن التراجع عن هذا الإجراء.",
+                            confirmLabel: "نعم، ابدأ التنظيف",
+                            tone: "warning",
+                            payload: { action: "cleanup_abandoned" },
+                          })
+                        }
+                        className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-rose-300 bg-rose-50 px-3.5 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50 sm:min-h-[38px]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {busyId === "cleanup_abandoned"
+                            ? "جاري التنظيف…"
+                            : `تنظيف المهجورة (+${cleanupHours}س)`}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyId === "cleanup_abandoned_now" || data.pendingPaymentGifts === 0}
+                        onClick={() =>
+                          setPendingConfirm({
+                            title: "تنظيف فوري لجميع هدايا «بانتظار الدفع»؟",
+                            highlight: `${data.pendingPaymentGifts} هدية بانتظار الدفع + الملفات اليتيمة (+15د)`,
+                            description:
+                              "سيتم حذف جميع هدايا «بانتظار الدفع» التي ليس لها إيصال قيد المراجعة فوراً (بدون انتظار مهلة الساعات) مع جميع صورها وملفاتها، بالإضافة للملفات اليتيمة الأقدم من 15 دقيقة، نهائياً من قاعدة البيانات والتخزين.",
+                            confirmLabel: "نعم، نظّف الكل الآن",
+                            tone: "danger",
+                            payload: { action: "cleanup_abandoned_now" },
+                          })
+                        }
+                        className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-rose-700 px-3.5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50 sm:min-h-[38px]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {busyId === "cleanup_abandoned_now" ? "جاري التنظيف…" : "تنظيف الكل فوراً"}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
 
