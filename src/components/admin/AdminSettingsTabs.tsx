@@ -48,8 +48,8 @@ export function AdminPricingQuotasTab({ settings, onChange }: SettingsTabProps) 
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
       {/* Right Column: Pricing + Payment Methods */}
       <div className="space-y-6 xl:col-span-7">
-        <section className="rounded-3xl border border-[var(--border-subtle)] bg-white p-6 shadow-2xs">
-          <div className="mb-5 flex items-center justify-between gap-3">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 shadow-2xs sm:rounded-3xl sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:mb-5 sm:gap-3">
             <div>
               <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
                 التسعير والعرض المجاني
@@ -666,15 +666,15 @@ export function AdminTemplatesTab({ settings, onChange }: SettingsTabProps) {
           return (
             <div
               key={tpl.id}
-              className={`rounded-3xl border bg-white p-5 shadow-2xs transition-opacity ${
+              className={`rounded-2xl border bg-white p-4 shadow-2xs transition-opacity sm:rounded-3xl sm:p-5 ${
                 ov.isActive
                   ? "border-[var(--border-subtle)]"
                   : "border-dashed border-slate-300 opacity-75"
               }`}
             >
-              <div className="mb-4 flex items-start gap-4">
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
                 <div
-                  className="h-20 w-28 shrink-0 overflow-hidden rounded-2xl border border-[var(--border-subtle)]"
+                  className="aspect-[16/9] w-full shrink-0 overflow-hidden rounded-2xl border border-[var(--border-subtle)] sm:aspect-auto sm:h-20 sm:w-28"
                   style={{ background: tpl.theme.gradientBackdrop }}
                 >
                   <img

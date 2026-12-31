@@ -336,37 +336,53 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
   return (
     <div className="min-h-[100dvh] bg-[#F7F3EE] text-[var(--text-primary)]">
       <div className="mx-auto flex max-w-[1520px] flex-col lg:flex-row">
-        {/* RTL Right Sidebar (Laptop-first fixed navigation) */}
-        <aside className="flex shrink-0 flex-col justify-between bg-[#1D0B13] text-[#FDF6F0] lg:sticky lg:top-0 lg:h-[100dvh] lg:w-[272px]">
-          <div className="p-5">
-            <div className="flex items-center justify-between gap-2 pb-5 lg:border-b lg:border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-white shadow-md">
-                  <Sparkles className="h-5 w-5" />
+        {/* RTL Right Sidebar (Laptop fixed sidebar / Mobile sticky top header + pill nav) */}
+        <aside className="sticky top-0 z-30 flex shrink-0 flex-col justify-between bg-[#1D0B13] text-[#FDF6F0] shadow-md lg:h-[100dvh] lg:w-[272px] lg:shadow-none">
+          <div className="px-3.5 pb-2.5 pt-3 lg:p-5">
+            <div className="flex items-center justify-between gap-2 pb-2.5 lg:border-b lg:border-white/10 lg:pb-5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white shadow-md lg:h-10 lg:w-10 lg:rounded-2xl">
+                  <Sparkles className="h-4 w-4 lg:h-5 lg:w-5" />
                 </div>
-                <div>
-                  <p className="font-display text-lg font-bold leading-tight text-white">
+                <div className="min-w-0">
+                  <p className="truncate font-display text-base font-bold leading-tight text-white lg:text-lg">
                     {savedSettings.content.brandNameAr} · الإدارة
                   </p>
-                  <p className="text-[11px] text-white/60" dir="ltr">
+                  <p className="truncate text-[11px] text-white/60" dir="ltr">
                     {adminEmail}
                   </p>
                 </div>
               </div>
-              <Link
-                href="/"
-                target="_blank"
-                className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white/90 hover:bg-white/15 lg:hidden"
-              >
-                <span>الموقع</span>
-                <ExternalLink className="h-3 w-3" />
-              </Link>
+              <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold ${
+                    savedSettings.content.maintenanceEnabled
+                      ? "bg-amber-400/20 text-amber-200"
+                      : "bg-emerald-400/20 text-emerald-200"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      savedSettings.content.maintenanceEnabled ? "bg-amber-400" : "bg-emerald-400"
+                    }`}
+                  />
+                  {savedSettings.content.maintenanceEnabled ? "صيانة" : "مباشر"}
+                </span>
+                <Link
+                  href="/"
+                  target="_blank"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-white/10 px-2.5 text-[11px] font-semibold text-white/90 hover:bg-white/15"
+                >
+                  <span>الموقع</span>
+                  <ExternalLink className="h-3 w-3" />
+                </Link>
+              </div>
             </div>
 
             {/* Navigation */}
             <nav
               aria-label="أقسام لوحة المشرف"
-              className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1 lg:mt-5 lg:flex-col lg:overflow-visible"
+              className="no-scrollbar mt-1 flex snap-x gap-1.5 overflow-x-auto pb-0.5 lg:mt-5 lg:flex-col lg:overflow-visible"
             >
               {navItems.map((item) => {
                 const Icon = item.icon;
@@ -376,19 +392,19 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                     key={item.id}
                     type="button"
                     onClick={() => setActiveTab(item.id)}
-                    className={`flex shrink-0 items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition-all lg:w-full lg:text-sm ${
+                    className={`flex min-h-[38px] shrink-0 snap-start items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-all lg:min-h-[42px] lg:w-full lg:gap-2.5 lg:rounded-2xl lg:px-3.5 lg:py-2.5 lg:text-sm ${
                       active
                         ? "bg-white text-[#1D0B13] shadow-sm"
-                        : "text-white/75 hover:bg-white/10 hover:text-white"
+                        : "bg-white/5 text-white/80 hover:bg-white/10 hover:text-white lg:bg-transparent lg:text-white/75"
                     }`}
                   >
-                    <span className="flex items-center gap-2.5 whitespace-nowrap">
-                      <Icon className="h-4 w-4 shrink-0" />
+                    <span className="flex items-center gap-2 whitespace-nowrap lg:gap-2.5">
+                      <Icon className="h-3.5 w-3.5 shrink-0 lg:h-4 lg:w-4" />
                       <span>{item.label}</span>
                     </span>
                     {item.badge ? (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums lg:px-2 ${
                           item.badgeTone === "rose"
                             ? "bg-rose-500 text-white"
                             : "bg-amber-400 text-[#1D0B13]"
@@ -442,11 +458,11 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
         </aside>
 
         {/* Main Workspace */}
-        <main id="main-content" className="min-w-0 flex-1 px-4 py-6 pb-28 sm:px-6 lg:px-10 lg:py-8">
+        <main id="main-content" className="min-w-0 flex-1 px-3.5 py-5 pb-36 sm:px-6 sm:py-6 lg:px-10 lg:py-8 lg:pb-28">
           {/* Top Bar */}
-          <header className="mb-7 flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-5 sm:flex-row sm:items-center sm:justify-between">
+          <header className="mb-5 flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4 sm:mb-7 sm:flex-row sm:items-center sm:justify-between sm:pb-5">
             <div>
-              <h1 className="font-display text-2xl font-bold text-[var(--text-primary)] lg:text-3xl">
+              <h1 className="font-display text-xl font-bold text-[var(--text-primary)] sm:text-2xl lg:text-3xl">
                 {tabMeta[activeTab].title}
               </h1>
               <p className="mt-1 text-xs text-[var(--text-secondary)] sm:text-sm">
@@ -454,13 +470,13 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               {settingsDirty ? (
                 <button
                   type="button"
                   disabled={savingSettings}
                   onClick={() => void handleSaveSettings()}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-bold text-white shadow-sm hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-bold text-white shadow-sm hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 sm:flex-none"
                 >
                   <Save className="h-4 w-4" />
                   <span>{savingSettings ? "جاري الحفظ…" : "حفظ ونشر الإعدادات"}</span>
@@ -471,7 +487,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                 type="button"
                 disabled={refreshing}
                 onClick={() => void loadAll(true)}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-white px-4 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-white px-4 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
                 <span>تحديث</span>
@@ -502,8 +518,8 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
 
           {/* TAB 1: OVERVIEW */}
           {activeTab === "overview" ? (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+            <div className="space-y-5 sm:space-y-6">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
                 {[
                   {
                     label: "المستخدمون",
@@ -546,19 +562,19 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                   return (
                     <div
                       key={kpi.label}
-                      className="rounded-3xl border border-[var(--border-subtle)] bg-white p-5 shadow-2xs"
+                      className="rounded-2xl border border-[var(--border-subtle)] bg-white p-3.5 shadow-2xs sm:rounded-3xl sm:p-5"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-[var(--text-secondary)]">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="truncate text-[11px] font-medium text-[var(--text-secondary)] sm:text-xs">
                           {kpi.label}
                         </span>
                         <span
-                          className={`flex h-8 w-8 items-center justify-center rounded-xl ${kpi.tone}`}
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:h-8 sm:w-8 sm:rounded-xl ${kpi.tone}`}
                         >
-                          <Icon className="h-4 w-4" />
+                          <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                         </span>
                       </div>
-                      <p className="mt-3 font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+                      <p className="mt-2 font-display text-xl font-bold tabular-nums text-[var(--text-primary)] sm:mt-3 sm:text-2xl">
                         {kpi.value}
                       </p>
                     </div>
@@ -857,9 +873,9 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                 </section>
               ) : null}
 
-              <section className="rounded-3xl border border-[var(--border-subtle)] bg-white p-6 shadow-2xs">
-                <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-                  <div className="flex flex-wrap items-center gap-1.5">
+              <section className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4 shadow-2xs sm:rounded-3xl sm:p-6">
+                <div className="mb-4 flex flex-col gap-3 sm:mb-5 xl:flex-row xl:items-center xl:justify-between">
+                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
                     {[
                       { id: "all", label: `الكل (${data.gifts.length})` },
                       { id: "active", label: `نشطة (${data.activeGifts})` },
@@ -873,7 +889,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                           setStatusFilter(pill.id);
                           setPage(1);
                         }}
-                        className={`rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
+                        className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
                           statusFilter === pill.id
                             ? "bg-[#1D0B13] text-white"
                             : "bg-[var(--surface-canvas)] text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"
@@ -885,7 +901,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                   </div>
 
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <div className="relative">
+                    <div className="relative flex-1 sm:flex-none">
                       <Search
                         className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
                         aria-hidden="true"
@@ -899,7 +915,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                         }}
                         placeholder="بحث بالمرسل أو المستلم أو القالب…"
                         aria-label="بحث في جميع الهدايا"
-                        className="min-h-[40px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] ps-9 pe-3 text-xs outline-none focus:border-[var(--accent-primary)] focus:bg-white sm:w-64"
+                        className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] ps-9 pe-3 text-xs outline-none focus:border-[var(--accent-primary)] focus:bg-white sm:min-h-[40px] sm:w-64"
                       />
                     </div>
 
@@ -915,7 +931,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                           void runAction({ action: "cleanup_abandoned" });
                         }
                       }}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                      className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50 sm:min-h-[40px]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>
@@ -927,7 +943,90 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* Mobile Stacked Cards (No horizontal table squeeze on phones) */}
+                <div className="space-y-3 md:hidden">
+                  {paginatedGifts.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-[var(--text-secondary)]">
+                      لا توجد هدايا مطابقة لخيارات البحث.
+                    </p>
+                  ) : (
+                    paginatedGifts.map((g) => {
+                      const badge = STATUS_BADGES[g.status] || {
+                        label: g.status,
+                        cls: "bg-slate-100 text-slate-700",
+                      };
+                      return (
+                        <div
+                          key={g.id}
+                          className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 p-3.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="min-w-0 flex-1 text-sm font-bold text-[var(--text-primary)]">
+                              {g.senderName} ← {g.recipientName}
+                            </p>
+                            <span
+                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+                            <span className="font-mono">{g.templateId}</span>
+                            <span>·</span>
+                            <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                              {g.viewCount} مشاهدة
+                            </span>
+                            <span>·</span>
+                            <span>
+                              {new Date(g.createdAt).toLocaleDateString("ar-EG", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              disabled={busyId === g.id}
+                              onClick={() =>
+                                void runAction({
+                                  action: g.status === "suspended" ? "restore_gift" : "suspend_gift",
+                                  giftId: g.id,
+                                })
+                              }
+                              className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white text-xs font-bold text-[var(--accent-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
+                            >
+                              {g.status === "suspended" ? "إعادة تفعيل" : "إيقاف"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === g.id}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `حذف هدية "${g.senderName} ← ${g.recipientName}" وجميع صورها وملفاتها نهائياً من التخزين؟`
+                                  )
+                                ) {
+                                  void runAction({ action: "delete_gift", giftId: g.id });
+                                }
+                              }}
+                              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>حذف نهائي</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Desktop/Tablet Full Table */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full border-collapse text-start text-sm">
                     <thead>
                       <tr className="border-b border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
@@ -1077,20 +1176,20 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
 
       {/* Floating Unsaved Settings Save Bar */}
       {settingsDirty ? (
-        <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-3xl rounded-2xl border border-[#8E1F3F]/30 bg-[#1D0B13] px-5 py-3.5 text-white shadow-2xl">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-3xl rounded-2xl border border-[#8E1F3F]/30 bg-[#1D0B13] px-4 py-3 text-white shadow-2xl sm:inset-x-4 sm:bottom-4 sm:px-5 sm:py-3.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-xs sm:text-sm">
               <p className="font-bold">لديك تعديلات غير محفوظة على إعدادات الموقع</p>
               <p className="text-[11px] text-white/70">
-                اضغط حفظ ليتم نشر التغييرات فوراً على الموقع الحي للزوار.
+                اضغط حفظ لنشر التغييرات فوراً للزوار.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
               <button
                 type="button"
                 disabled={savingSettings}
                 onClick={() => setDraftSettings(savedSettings)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white/10 px-3.5 text-xs font-semibold text-white hover:bg-white/20 disabled:opacity-50"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3.5 text-xs font-semibold text-white hover:bg-white/20 disabled:opacity-50 sm:min-h-[38px]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>تراجع</span>
@@ -1099,7 +1198,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                 type="button"
                 disabled={savingSettings}
                 onClick={() => void handleSaveSettings()}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-[#0A1F14] hover:bg-emerald-400 disabled:opacity-60"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-[#0A1F14] hover:bg-emerald-400 disabled:opacity-60 sm:min-h-[38px]"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>{savingSettings ? "جاري الحفظ…" : "حفظ ونشر فوراً"}</span>
