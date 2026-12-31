@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { CheckCircle2, Eye, EyeOff, KeyRound, Lock, Mail } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
@@ -21,18 +21,25 @@ interface AuthClientProps {
 type AuthMode = "signin" | "signup" | "reset";
 
 export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps) {
-  const router = useRouter();
   const params = useSearchParams();
   const safeNext = sanitizeNextPath(params.get("next"), "/dashboard");
   const callbackError = params.get("error");
+  const initialModeParam = params.get("mode");
 
-  const [mode, setMode] = useState<AuthMode>("signin");
+  const [mode, setMode] = useState<AuthMode>(() => {
+    if (initialModeParam === "signin" || initialModeParam === "signup" || initialModeParam === "reset") {
+      return initialModeParam;
+    }
+    // New visitors redirected from /create usually need to create an account first
+    return safeNext.startsWith("/create") ? "signup" : "signin";
+  });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [errorAction, setErrorAction] = useState<"signin" | "signup" | null>(null);
   const [error, setError] = useState<string | null>(() =>
     callbackError ? mapSupabaseAuthError(callbackError) : null
   );
@@ -40,12 +47,14 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setError(null);
+    setErrorAction(null);
     setNotice(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setErrorAction(null);
     setNotice(null);
     setSubmitting(true);
 
@@ -65,10 +74,15 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
           });
           if (authErr) {
             setError(mapSupabaseAuthError(authErr));
+            const code = (authErr.code || "").toLowerCase();
+            const msg = (authErr.message || "").toLowerCase();
+            if (code.includes("invalid_credentials") || msg.includes("invalid login credentials")) {
+              setErrorAction("signup");
+            }
             return;
           }
-          router.push(safeNext);
-          router.refresh();
+          // Hard navigation guarantees fresh auth cookies reach SSR (/create, /dashboard) immediately
+          window.location.assign(safeNext);
           return;
         }
 
@@ -92,18 +106,23 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
 
           if (authErr) {
             setError(mapSupabaseAuthError(authErr));
+            const code = (authErr.code || "").toLowerCase();
+            const msg = (authErr.message || "").toLowerCase();
+            if (code.includes("user_already_exists") || msg.includes("already registered")) {
+              setErrorAction("signin");
+            }
             return;
           }
 
           // Supabase returns an empty identities array when an email already exists and confirm-email is enabled.
           if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
             setError(mapSupabaseAuthError({ code: "user_already_exists" }));
+            setErrorAction("signin");
             return;
           }
 
           if (data.session) {
-            router.push(safeNext);
-            router.refresh();
+            window.location.assign(safeNext);
             return;
           }
 
@@ -140,8 +159,7 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
           setError(data.error || "تعذّر تسجيل الدخول");
           return;
         }
-        router.push(safeNext);
-        router.refresh();
+        window.location.assign(safeNext);
         return;
       }
 
@@ -339,9 +357,26 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
             {error ? (
               <div
                 role="alert"
-                className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-rose-800"
+                className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-rose-800"
               >
-                {error}
+                <p>{error}</p>
+                {errorAction === "signup" ? (
+                  <button
+                    type="button"
+                    onClick={() => switchMode("signup")}
+                    className="inline-flex min-h-[34px] items-center rounded-xl bg-white px-3 text-xs font-bold text-[var(--accent-primary)] shadow-2xs ring-1 ring-rose-200 hover:bg-rose-100/50"
+                  >
+                    مستخدم جديد؟ اضغط هنا لإنشاء حساب جديد ←
+                  </button>
+                ) : errorAction === "signin" ? (
+                  <button
+                    type="button"
+                    onClick={() => switchMode("signin")}
+                    className="inline-flex min-h-[34px] items-center rounded-xl bg-white px-3 text-xs font-bold text-[var(--accent-primary)] shadow-2xs ring-1 ring-rose-200 hover:bg-rose-100/50"
+                  >
+                    انتقل إلى تسجيل الدخول بهذا البريد ←
+                  </button>
+                ) : null}
               </div>
             ) : null}
 

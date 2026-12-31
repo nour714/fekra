@@ -203,6 +203,7 @@ export async function POST(request: Request) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "يجب تسجيل الدخول أولاً" }, { status: 401 });
     }
+    console.error("[api/gifts] POST error:", err);
     return NextResponse.json({ error: "تعذّر حفظ الهدية حالياً" }, { status: 500 });
   }
 }

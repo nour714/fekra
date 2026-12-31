@@ -146,13 +146,12 @@ export function GiftBuilder({
   const [publishing, setPublishing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
-  const [isLoggedIn] = useState(initialIsLoggedIn);
-  const [isAdmin] = useState(initialIsAdmin);
-  const [freePromoEligible] = useState<boolean>(() =>
+  const isLoggedIn = initialIsLoggedIn;
+  const isAdmin = initialIsAdmin;
+  const freePromoEligible =
     typeof initialFreePromoEligible === "boolean"
       ? initialFreePromoEligible
-      : cfg.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(cfg)
-  );
+      : cfg.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(cfg);
   const [paidGateAccepted, setPaidGateAccepted] = useState(false);
 
   // Restore saved local draft or fetch existing gift in edit mode
