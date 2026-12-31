@@ -5,7 +5,7 @@ import { findRemovedGiftMedia } from "@/lib/media-cleanup";
 import { hashSecretWord, safeExternalUrl } from "@/lib/security";
 import { isEffectiveGiftFreeForUser } from "@/lib/site-settings";
 import { getLiveSiteSettings } from "@/lib/site-settings-server";
-import { deleteMediaObjects } from "@/lib/storage";
+import { deleteMediaObjects, getDirectMediaUrlIfSafe } from "@/lib/storage";
 import { hasGiftNameMutation, updateGiftSchema } from "@/lib/validation";
 
 type RouteCtx = { params: Promise<{ id: string }> };
@@ -33,7 +33,9 @@ export async function GET(_request: Request, ctx: RouteCtx) {
           mimeType: m.mimeType,
           byteSize: m.byteSize,
           durationSec: m.durationSec,
-          url: `/api/media/${m.id}?gift=${encodeURIComponent(gift.publicToken)}`,
+          url:
+            getDirectMediaUrlIfSafe(m) ||
+            `/api/media/${m.id}?gift=${encodeURIComponent(gift.publicToken)}`,
         })),
       },
     });

@@ -333,6 +333,41 @@ export function getSupabasePublicMediaUrl(key: string): string | null {
   return `${baseUrl}/storage/v1/object/public/${bucket}/${encodedKey}`;
 }
 
+// Timestamp when production switched primary media uploads from legacy Vercel Blob to Supabase Storage.
+// Every media row created on/after this timestamp resides in Supabase Storage and can be served directly
+// without passing through Vercel CDN/Functions.
+const SUPABASE_MIGRATION_CUTOFF_MS = Date.parse("2026-12-30T23:30:00Z");
+
+/**
+ * Synchronous direct public CDN URL helper for already-authorized gift/builder views.
+ * Never returns a direct URL for `payment_receipt`, local dev storage, or pre-migration legacy Blob files.
+ */
+export function getDirectMediaUrlIfSafe(media: {
+  kind: string;
+  storageKey: string;
+  createdAt?: string;
+}): string | null {
+  if (media.kind === "payment_receipt") return null;
+
+  if (hasR2Config()) {
+    const publicBase = process.env.R2_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "");
+    if (!publicBase) return null;
+    return `${publicBase}/${encodeStoragePath(assertSafeKey(media.storageKey))}`;
+  }
+
+  const supabasePublicUrl = getSupabasePublicMediaUrl(media.storageKey);
+  if (!supabasePublicUrl) return null;
+
+  if (hasVercelBlobConfig() && media.createdAt) {
+    const createdMs = Date.parse(media.createdAt);
+    if (Number.isFinite(createdMs) && createdMs < SUPABASE_MIGRATION_CUTOFF_MS) {
+      return null;
+    }
+  }
+
+  return supabasePublicUrl;
+}
+
 /**
  * Resolves a direct CDN URL for a media object so browsers download bytes directly
  * from storage instead of proxying megabytes through Vercel Serverless Functions.

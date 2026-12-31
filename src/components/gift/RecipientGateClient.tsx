@@ -59,10 +59,14 @@ export function RecipientGateClient({ token }: { token: string }) {
         setLoading(false);
         return;
       }
-      const data = (await res.json()) as GateState;
+      const data = (await res.json()) as GateState & { gift?: RecipientGiftView };
       setState(data);
       if (data.isUnlocked) {
-        await loadPayload();
+        if (data.gift) {
+          setGift(data.gift);
+        } else {
+          await loadPayload();
+        }
       }
     } catch {
       setErrorMsg("تعذّر تحميل الهدية، تأكد من اتصالك بالإنترنت");

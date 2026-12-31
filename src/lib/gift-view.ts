@@ -1,7 +1,14 @@
 import { getAudioTrackById } from "./audio-library";
 import { dbRepo } from "./db";
-import type { GiftRecord, RecipientGiftView } from "./db/types";
+import type { GiftMediaRecord, GiftRecord, RecipientGiftView } from "./db/types";
 import { safeExternalUrl } from "./security";
+import { getDirectMediaUrlIfSafe } from "./storage";
+
+function resolveAuthorizedMediaUrl(media: GiftMediaRecord, publicToken: string): string {
+  const directUrl = getDirectMediaUrlIfSafe(media);
+  if (directUrl) return directUrl;
+  return `/api/media/${media.id}?gift=${encodeURIComponent(publicToken)}`;
+}
 
 export async function buildRecipientGiftView(gift: GiftRecord): Promise<RecipientGiftView> {
   const mediaList = await dbRepo.listMediaByGiftId(gift.id);
@@ -13,12 +20,15 @@ export async function buildRecipientGiftView(gift: GiftRecord): Promise<Recipien
 
   const photos = (gift.payload.photos || [])
     .filter((p) => mediaMap.has(p.mediaId))
-    .map((p) => ({
-      id: p.mediaId,
-      url: `/api/media/${p.mediaId}?gift=${encodeURIComponent(gift.publicToken)}`,
-      caption: p.caption || "",
-      revealChar: p.revealChar || "",
-    }));
+    .map((p) => {
+      const media = mediaMap.get(p.mediaId)!;
+      return {
+        id: p.mediaId,
+        url: resolveAuthorizedMediaUrl(media, gift.publicToken),
+        caption: p.caption || "",
+        revealChar: p.revealChar || "",
+      };
+    });
 
   // Fallback if media attached directly without payload order
   if (photos.length === 0) {
@@ -27,7 +37,7 @@ export async function buildRecipientGiftView(gift: GiftRecord): Promise<Recipien
       .forEach((m) => {
         photos.push({
           id: m.id,
-          url: `/api/media/${m.id}?gift=${encodeURIComponent(gift.publicToken)}`,
+          url: resolveAuthorizedMediaUrl(m, gift.publicToken),
           caption: m.caption || "",
           revealChar: m.revealChar || "",
         });
@@ -45,11 +55,9 @@ export async function buildRecipientGiftView(gift: GiftRecord): Promise<Recipien
     songRef: gift.songRef,
     songUrl: builtInTrack?.src ?? null,
     songTitle: builtInTrack?.titleAr ?? null,
-    voiceNoteUrl: voiceMedia
-      ? `/api/media/${voiceMedia.id}?gift=${encodeURIComponent(gift.publicToken)}`
-      : null,
+    voiceNoteUrl: voiceMedia ? resolveAuthorizedMediaUrl(voiceMedia, gift.publicToken) : null,
     scratchImageUrl: scratchMedia
-      ? `/api/media/${scratchMedia.id}?gift=${encodeURIComponent(gift.publicToken)}`
+      ? resolveAuthorizedMediaUrl(scratchMedia, gift.publicToken)
       : null,
     photos,
     payload: {

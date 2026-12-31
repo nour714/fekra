@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { uploadMediaFile } from "@/lib/client-upload";
 import { createUploadTicket, verifyUploadTicket } from "@/lib/security";
 import {
+  getDirectMediaUrlIfSafe,
   getSupabasePublicMediaUrl,
   inspectUploadedMediaObject,
   resolveDirectMediaUrl,
@@ -66,6 +67,41 @@ describe("direct media CDN redirect resolution", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
 
     expect(await resolveDirectMediaUrl("uploads/u1/local.webp")).toBeNull();
+  });
+
+  it("getDirectMediaUrlIfSafe protects receipts and pre-migration Blob files while returning direct URLs for Supabase files", () => {
+    vi.stubEnv("R2_ACCOUNT_ID", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc123.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
+    vi.stubEnv("SUPABASE_STORAGE_BUCKET", "gift-media");
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_store_secret");
+
+    // Payment receipts MUST NEVER bypass /api/media/[id]
+    expect(
+      getDirectMediaUrlIfSafe({
+        kind: "payment_receipt",
+        storageKey: "uploads/u1/r.webp",
+        createdAt: "2026-12-31T12:00:00Z",
+      })
+    ).toBeNull();
+
+    // Legacy pre-migration Blob files stay on /api/media/[id] when BLOB_READ_WRITE_TOKEN is set
+    expect(
+      getDirectMediaUrlIfSafe({
+        kind: "photo",
+        storageKey: "uploads/u1/old.webp",
+        createdAt: "2026-12-29T10:00:00Z",
+      })
+    ).toBeNull();
+
+    // Post-migration Supabase files return direct CDN URL directly (0 Vercel CDN requests)
+    expect(
+      getDirectMediaUrlIfSafe({
+        kind: "photo",
+        storageKey: "uploads/u1/new.webp",
+        createdAt: "2026-12-31T12:00:00Z",
+      })
+    ).toBe("https://abc123.supabase.co/storage/v1/object/public/gift-media/uploads/u1/new.webp");
   });
 });
 

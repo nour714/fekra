@@ -15,6 +15,7 @@ import { getLiveSiteSettings } from "@/lib/site-settings-server";
 import {
   createDirectUploadTarget,
   deleteMediaObjects,
+  getDirectMediaUrlIfSafe,
   inspectUploadedMediaObject,
 } from "@/lib/storage";
 import { verifyMagicBytes } from "@/lib/validation";
@@ -223,7 +224,7 @@ export async function PUT(request: Request) {
           mimeType: media.mimeType,
           byteSize: media.byteSize,
           durationSec: media.durationSec,
-          previewUrl: `/api/media/${media.id}`,
+          previewUrl: getDirectMediaUrlIfSafe(media) || `/api/media/${media.id}`,
         },
       },
       { status: 201 }
