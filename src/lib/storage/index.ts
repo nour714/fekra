@@ -20,8 +20,26 @@ import {
 } from "../config";
 
 const LOCAL_STORAGE_ROOT = path.resolve(process.cwd(), ".local-data", "media");
+const SUPABASE_FETCH_TIMEOUT_MS = 10_000;
+const VERCEL_BLOB_FETCH_TIMEOUT_MS = 5_000;
+const VERCEL_BLOB_SUSPENDED_COOLDOWN_MS = 10 * 60_000;
 
 let r2Client: S3Client | null = null;
+let vercelBlobSuspendedUntil = 0;
+
+function isVercelBlobCircuitOpen(): boolean {
+  return Date.now() < vercelBlobSuspendedUntil;
+}
+
+function tripVercelBlobCircuit(): void {
+  vercelBlobSuspendedUntil = Date.now() + VERCEL_BLOB_SUSPENDED_COOLDOWN_MS;
+}
+
+function parseVercelBlobStoreId(token: string): string | null {
+  const parts = token.split("_");
+  const storeId = parts[3]?.trim();
+  return storeId || null;
+}
 
 function getR2Client(): { client: S3Client; bucket: string } {
   if (!hasR2Config()) {
@@ -156,6 +174,7 @@ async function fetchFromSupabaseStorage(
     method: "GET",
     headers: reqHeaders,
     cache: "no-store",
+    signal: AbortSignal.timeout(SUPABASE_FETCH_TIMEOUT_MS),
   });
 
   if (res.status === 404 || res.status === 400) {
@@ -186,8 +205,82 @@ async function fetchFromVercelBlobSafe(
   rangeHeader: string | null,
   totalKnownSize?: number
 ): Promise<GetMediaResult | null> {
+  if (isVercelBlobCircuitOpen()) {
+    return null;
+  }
+
+  const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  const storeId = token ? parseVercelBlobStoreId(token) : null;
+
+  // Prefer direct fetch with explicit timeout + response.body cancellation on non-200
+  // because @vercel/blob's get() throws on 403 without draining/cancelling response.body,
+  // which leaks undici handles and causes 300s Fluid Compute timeouts when a store is suspended.
+  if (token && storeId) {
+    const encodedKey = encodeStoragePath(safeKey);
+    const blobUrl = `https://${storeId}.private.blob.vercel-storage.com/${encodedKey}`;
+    try {
+      const res = await fetch(blobUrl, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(VERCEL_BLOB_FETCH_TIMEOUT_MS),
+      });
+
+      if (res.status === 403) {
+        await res.body?.cancel().catch(() => {});
+        tripVercelBlobCircuit();
+        return null;
+      }
+
+      if (res.status === 404) {
+        await res.body?.cancel().catch(() => {});
+        return null;
+      }
+
+      if (!res.ok || !res.body) {
+        await res.body?.cancel().catch(() => {});
+        return null;
+      }
+
+      if (rangeHeader) {
+        const arrayBuf = await res.arrayBuffer();
+        return sliceBufferForRange(Buffer.from(arrayBuf), rangeHeader);
+      }
+
+      const headerLength = Number(res.headers.get("content-length"));
+      const contentLength =
+        Number.isFinite(headerLength) && headerLength > 0 ? headerLength : totalKnownSize ?? 0;
+
+      return {
+        body: res.body as ReadableStream<Uint8Array>,
+        contentLength,
+        status: 200,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (
+        msg.includes("403") ||
+        msg.includes("404") ||
+        msg.includes("suspended") ||
+        msg.includes("Timeout") ||
+        msg.includes("aborted")
+      ) {
+        if (msg.includes("403") || msg.includes("suspended")) {
+          tripVercelBlobCircuit();
+        }
+        return null;
+      }
+      throw err;
+    }
+  }
+
   try {
-    const res = await blobGet(safeKey, { access: "private" });
+    const res = await blobGet(safeKey, {
+      access: "private",
+      abortSignal: AbortSignal.timeout(VERCEL_BLOB_FETCH_TIMEOUT_MS),
+    });
     if (!res || res.statusCode !== 200 || !res.stream) return null;
     if (rangeHeader) {
       // Media items are capped <= 4MB; buffering for exact HTTP 206 byte range guarantees iOS Safari audio seek
@@ -202,7 +295,16 @@ async function fetchFromVercelBlobSafe(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     // Do not crash with unhandled 500 when a legacy Vercel Blob store is suspended or missing an object
-    if (msg.includes("403") || msg.includes("404") || msg.includes("suspended")) {
+    if (
+      msg.includes("403") ||
+      msg.includes("404") ||
+      msg.includes("suspended") ||
+      msg.includes("Timeout") ||
+      msg.includes("aborted")
+    ) {
+      if (msg.includes("403") || msg.includes("suspended")) {
+        tripVercelBlobCircuit();
+      }
       return null;
     }
     throw err;
@@ -369,20 +471,28 @@ export async function deleteMediaObjects(keys: string[]): Promise<void> {
       // Best-effort delete; do not fail user gift deletion on storage cleanup error
     }
 
-    if (hasVercelBlobConfig()) {
+    if (hasVercelBlobConfig() && !isVercelBlobCircuitOpen()) {
       try {
         await blobDel(safeKeys);
-      } catch {
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes("403") || msg.includes("suspended")) {
+          tripVercelBlobCircuit();
+        }
         // Ignore if legacy Vercel Blob store is suspended or object is absent
       }
     }
     return;
   }
 
-  if (hasVercelBlobConfig()) {
+  if (hasVercelBlobConfig() && !isVercelBlobCircuitOpen()) {
     try {
       await blobDel(safeKeys);
-    } catch {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes("403") || msg.includes("suspended")) {
+        tripVercelBlobCircuit();
+      }
       // Ignore if Vercel Blob store is suspended
     }
     return;

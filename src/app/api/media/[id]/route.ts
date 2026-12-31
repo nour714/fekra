@@ -9,6 +9,8 @@ import { deleteMediaObjects, getMediaObject } from "@/lib/storage";
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
+export const maxDuration = 20;
+
 export async function GET(request: Request, ctx: RouteCtx) {
   const { id } = await ctx.params;
   const media = await dbRepo.getMediaById(id);
@@ -51,7 +53,16 @@ export async function GET(request: Request, ctx: RouteCtx) {
     return NextResponse.json({ error: "تعذّر تحميل الملف حالياً" }, { status: 503 });
   }
   if (!result) {
-    return NextResponse.json({ error: "الملف غير موجود" }, { status: 404 });
+    return NextResponse.json(
+      { error: "الملف غير موجود" },
+      {
+        status: 404,
+        headers: {
+          "Cache-Control": "private, max-age=300",
+          "X-Robots-Tag": "noindex, nofollow, noarchive",
+        },
+      }
+    );
   }
 
   const headers = new Headers();

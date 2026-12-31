@@ -99,6 +99,7 @@ export function hasSupabaseStorageConfig(): boolean {
 }
 
 export function hasVercelBlobConfig(): boolean {
+  if (process.env.DISABLE_VERCEL_BLOB_FALLBACK === "true") return false;
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 }
 
