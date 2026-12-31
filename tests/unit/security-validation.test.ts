@@ -1,13 +1,21 @@
+import crypto from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   createUnlockCookieValue,
   generatePublicToken,
   hashSecretWord,
+  normalizeSecretWord,
   safeExternalUrl,
   verifySecretWord,
   verifyUnlockCookieValue,
 } from "@/lib/security";
 import { createGiftSchema, verifyMagicBytes } from "@/lib/validation";
+
+function makeLegacyScryptHash(plain: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(plain.trim().toLowerCase(), salt, 64).toString("hex");
+  return `scrypt$${salt}$${derived}`;
+}
 
 describe("security helpers", () => {
   it("generates unguessable 22-char base64url tokens", () => {
@@ -18,12 +26,31 @@ describe("security helpers", () => {
     expect(/^[A-Za-z0-9_-]+$/.test(a)).toBe(true);
   });
 
-  it("hashes and verifies secret words with scrypt case-insensitively", () => {
-    const hash = hashSecretWord("أول قهوة");
-    expect(hash.startsWith("scrypt$")).toBe(true);
-    expect(verifySecretWord("أول قهوة", hash)).toBe(true);
-    expect(verifySecretWord("  أول قهوة  ", hash)).toBe(true);
+  it("hashes and verifies secret words with Arabic and numeral normalization", () => {
+    const hash = hashSecretWord("أول قهوة 2027");
+    expect(hash.startsWith("scrypt2$")).toBe(true);
+    expect(verifySecretWord("أول قهوة 2027", hash)).toBe(true);
+    expect(verifySecretWord("  اول   قهوه  ٢٠٢٧  ", hash)).toBe(true);
+    expect(verifySecretWord("أَوَّل قَهْوَة 2027\u200f", hash)).toBe(true);
     expect(verifySecretWord("كلمة غلط", hash)).toBe(false);
+
+    expect(normalizeSecretWord("مُنى وَ أَحمد ١٢٣")).toBe("مني و احمد 123");
+  });
+
+  it("stays backwards-compatible with legacy scrypt$ hashes including digits and hamza-less stored words", () => {
+    const legacyDigits = makeLegacyScryptHash("1234");
+    expect(verifySecretWord("1234", legacyDigits)).toBe(true);
+    expect(verifySecretWord("١٢٣٤", legacyDigits)).toBe(true);
+    expect(verifySecretWord("1235", legacyDigits)).toBe(false);
+
+    const legacyArabicDigits = makeLegacyScryptHash("٢٠٢٧");
+    expect(verifySecretWord("2027", legacyArabicDigits)).toBe(true);
+    expect(verifySecretWord("٢٠٢٧", legacyArabicDigits)).toBe(true);
+
+    const legacyArabicWord = makeLegacyScryptHash("اول قهوه");
+    expect(verifySecretWord("أول قهوة", legacyArabicWord)).toBe(true);
+    expect(verifySecretWord("اول  قهوه", legacyArabicWord)).toBe(true);
+    expect(verifySecretWord("كلمة تانية", legacyArabicWord)).toBe(false);
   });
 
   it("signs unlock cookie bound to secret hash version", () => {

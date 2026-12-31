@@ -99,6 +99,14 @@ function makeInitialDraft(templateId: string): DraftState {
   };
 }
 
+function toLocalDateTimeInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
+
 interface GiftBuilderProps {
   initialIsLoggedIn: boolean;
   editGiftId?: string | null;
@@ -140,7 +148,7 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
               secretWord: "",
               secretWordHint: g.secretWordHint || "",
               customSlug: g.customSlug || "",
-              unlockAt: g.unlockAt ? g.unlockAt.slice(0, 16) : "",
+              unlockAt: toLocalDateTimeInput(g.unlockAt),
               songRef: g.songRef ? (getAudioTrackById(g.songRef)?.id ?? "") : "",
               externalSongUrl: g.payload.externalSongUrl || "",
               letterTitle: g.payload.letterTitle || "رسالة من قلبي",
@@ -778,6 +786,25 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
 
           {step === 3 ? (
             <div className="space-y-5">
+              {!editGiftId && isLoggedIn && !isAdmin && !freePromoEligible ? (
+                <div
+                  role="note"
+                  className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 text-xs leading-relaxed text-amber-950"
+                >
+                  <p className="font-bold">
+                    تنبيه قبل رفع الصور أو الصوت: لقد استخدمت هديتك المجانية الأولى بالفعل.
+                  </p>
+                  <p className="mt-1 text-amber-900">
+                    تفعيل هذه الهدية الإضافية يتطلب تحويل{" "}
+                    <strong className="tabular-nums">
+                      {APP_CONFIG.pricing.templatePriceEgp} {APP_CONFIG.pricing.currencyAr}
+                    </strong>{" "}
+                    (فودافون كاش أو إنستاباي) بعد الإنشاء — وتُحذف الهدايا غير المدفوعة وملفاتها تلقائياً
+                    بعد 6 ساعات.
+                  </p>
+                </div>
+              ) : null}
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <CustomSelect
                   label="الموسيقى الخلفية (مرخّصة ومدمجة)"

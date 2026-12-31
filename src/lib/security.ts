@@ -43,24 +43,96 @@ export function generateUuid(): string {
   return crypto.randomUUID();
 }
 
+const ARABIC_INDIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+const EXTENDED_ARABIC_INDIC_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+
+function stripInvisibleChars(input: string): string {
+  return input.replace(/[\u200B-\u200F\u061C\uFEFF\u202A-\u202E\u2066-\u2069]/g, "");
+}
+
+function toAsciiDigits(input: string): string {
+  return input
+    .replace(/[٠-٩]/g, (d) => String(ARABIC_INDIC_DIGITS.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String(EXTENDED_ARABIC_INDIC_DIGITS.indexOf(d)));
+}
+
+function toArabicIndicDigits(input: string): string {
+  return input.replace(/[0-9]/g, (d) => ARABIC_INDIC_DIGITS[Number(d)] ?? d);
+}
+
+/**
+ * Normalizes Arabic/English gift secret words so everyday mobile keyboard differences
+ * (hamza variants, taa marbuta vs haa, alef maksura vs yaa, Arabic vs Western digits,
+ * tashkeel, invisible BiDi characters, and repeated spaces) never cause false rejections.
+ */
+export function normalizeSecretWord(plain: string): string {
+  const cleaned = toAsciiDigits(stripInvisibleChars(plain.normalize("NFKC")));
+  return cleaned
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "") // strip Arabic tashkeel & tatweel
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
 export function hashSecretWord(plain: string): string {
-  const normalized = plain.trim().toLowerCase();
+  const normalized = normalizeSecretWord(plain);
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(normalized, salt, 64).toString("hex");
-  return `scrypt$${salt}$${derived}`;
+  return `scrypt2$${salt}$${derived}`;
+}
+
+function verifyScryptCandidate(candidate: string, salt: string, expected: Buffer): boolean {
+  const derived = crypto.scryptSync(candidate, salt, 64);
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
 }
 
 export function verifySecretWord(plain: string, storedHash: string | null | undefined): boolean {
   if (!storedHash || !plain) return false;
   const parts = storedHash.split("$");
-  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
-  const [, salt, hexHash] = parts;
+  if (parts.length !== 3) return false;
+  const [scheme, salt, hexHash] = parts;
   if (!salt || !hexHash) return false;
-  const normalized = plain.trim().toLowerCase();
-  const derived = crypto.scryptSync(normalized, salt, 64);
   const expected = Buffer.from(hexHash, "hex");
-  if (derived.length !== expected.length) return false;
-  return crypto.timingSafeEqual(derived, expected);
+  if (expected.length !== 64) return false;
+
+  if (scheme === "scrypt2") {
+    return verifyScryptCandidate(normalizeSecretWord(plain), salt, expected);
+  }
+
+  if (scheme === "scrypt") {
+    // Legacy hashes stored with `plain.trim().toLowerCase()`.
+    // Try exact match first, then a small bounded set of digit/whitespace/Arabic variants
+    // so existing gifts remain unlockable across mobile keyboards.
+    const exact = plain.trim().toLowerCase();
+    const candidates = new Set<string>([exact]);
+
+    const cleanedSpaces = stripInvisibleChars(plain).replace(/\s+/g, " ").trim().toLowerCase();
+    candidates.add(cleanedSpaces);
+
+    const asciiDigits = toAsciiDigits(cleanedSpaces);
+    candidates.add(asciiDigits);
+
+    const arabicDigits = toArabicIndicDigits(cleanedSpaces);
+    candidates.add(arabicDigits);
+
+    const normalized = normalizeSecretWord(plain);
+    candidates.add(normalized);
+
+    for (const candidate of candidates) {
+      if (candidate && verifyScryptCandidate(candidate, salt, expected)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  return false;
 }
 
 export function hashClientIp(ip: string): string {

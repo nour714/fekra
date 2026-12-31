@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Clock, Lock, Sparkles } from "lucide-react";
+import { Clock, Eye, EyeOff, Lock, Sparkles } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import { getGenderedCopy, type RecipientGender, type SenderGender } from "@/lib/copy-gender";
 import type { RecipientGiftView } from "@/lib/db/types";
@@ -31,6 +31,7 @@ export function RecipientGateClient({ token }: { token: string }) {
   const [state, setState] = useState<GateState | null>(null);
   const [gift, setGift] = useState<RecipientGiftView | null>(null);
   const [secretInput, setSecretInput] = useState("");
+  const [showSecret, setShowSecret] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [shakeCount, setShakeCount] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -82,13 +83,25 @@ export function RecipientGateClient({ token }: { token: string }) {
     try {
       const res = await fetch(`/api/g/${encodeURIComponent(token)}/unlock`, {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ secretWord: secretInput.trim() }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        gift?: RecipientGiftView;
+      };
       if (!res.ok) {
-        setErrorMsg(data.error || "كلمة السر غير صحيحة");
+        const fallbackMsg =
+          res.status >= 500
+            ? "حدث خطأ مؤقت في السيرفر، حاول مرة أخرى"
+            : "كلمة السر غير صحيحة";
+        setErrorMsg(data.error || fallbackMsg);
         setShakeCount((c) => c + 1);
+        return;
+      }
+      if (data.gift) {
+        setGift(data.gift);
         return;
       }
       const ok = await loadPayload();
@@ -283,6 +296,15 @@ export function RecipientGateClient({ token }: { token: string }) {
           {copy.secretPrompt}
         </p>
 
+        {state.isOwnerPreview ? (
+          <p
+            className="mt-3 rounded-2xl border px-3.5 py-2 text-[11px] leading-relaxed"
+            style={{ borderColor: theme.sealRim + "44", color: theme.textMuted }}
+          >
+            معاينة صاحب الهدية — أدخل كلمة سر الهدية التي اخترتها عند الإنشاء (وليس كلمة سر حسابك).
+          </p>
+        ) : null}
+
         {state.secretWordHint ? (
           <p
             className="mt-3 inline-block rounded-full border px-4 py-1.5 text-xs"
@@ -292,18 +314,32 @@ export function RecipientGateClient({ token }: { token: string }) {
           </p>
         ) : null}
 
-        <label className="mt-5 block text-start">
-          <span className="sr-only">كلمة السر</span>
+        <label className="relative mt-5 block text-start">
+          <span className="sr-only">كلمة سر الهدية</span>
           <input
-            type="password"
+            type={showSecret ? "text" : "password"}
+            name="gift-secret-phrase"
             value={secretInput}
             onChange={(e) => setSecretInput(e.target.value)}
             placeholder={copy.secretPlaceholder}
             autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            data-lpignore="true"
+            data-1p-ignore="true"
             required
-            className="min-h-[50px] w-full rounded-2xl border bg-white/95 px-4 text-center text-base font-medium text-[#18131A] placeholder:text-[#7c727e] outline-none"
+            className="min-h-[50px] w-full rounded-2xl border bg-white/95 px-12 text-center text-base font-medium text-[#18131A] placeholder:text-[#7c727e] outline-none"
             style={{ borderColor: theme.sealRim + "88" }}
           />
+          <button
+            type="button"
+            onClick={() => setShowSecret((prev) => !prev)}
+            aria-label={showSecret ? "إخفاء كلمة السر" : "إظهار كلمة السر"}
+            className="absolute inset-y-0 end-2 my-auto flex h-9 w-9 items-center justify-center rounded-xl text-[#645a66] transition-colors hover:bg-black/5 hover:text-[#18131A]"
+          >
+            {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
         </label>
 
         {errorMsg ? (
