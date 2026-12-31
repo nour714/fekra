@@ -5,12 +5,15 @@ import { runStorageCleanup } from "@/lib/cleanup";
 import { dbRepo } from "@/lib/db";
 import { deleteMediaObjects } from "@/lib/storage";
 
+export const maxDuration = 30;
+
 const adminActionSchema = z.object({
   action: z.enum([
     "suspend_gift",
     "restore_gift",
     "delete_gift",
     "cleanup_abandoned",
+    "cleanup_abandoned_now",
     "resolve_report",
     "approve_order",
     "reject_order",
@@ -60,6 +63,9 @@ export async function PATCH(request: Request) {
       await deleteMediaObjects(keys);
     } else if (action === "cleanup_abandoned") {
       const cleanup = await runStorageCleanup();
+      return NextResponse.json({ ok: true, cleanup });
+    } else if (action === "cleanup_abandoned_now") {
+      const cleanup = await runStorageCleanup(0, { orphanMinAgeMinutes: 15 });
       return NextResponse.json({ ok: true, cleanup });
     } else if (action === "resolve_report" && reportId) {
       await dbRepo.updateReportStatus(reportId, "resolved");

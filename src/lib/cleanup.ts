@@ -16,13 +16,27 @@ export interface CleanupResult {
  *    or whose orders are all `rejected` with the latest rejection older than `maxAgeHours`,
  *    along with all their attached media files (including receipt images) in storage.
  */
-export async function runStorageCleanup(maxAgeHours?: number): Promise<CleanupResult> {
+export async function runStorageCleanup(
+  maxAgeHours?: number,
+  options?: { orphanMinAgeMinutes?: number }
+): Promise<CleanupResult> {
   const settings = maxAgeHours === undefined ? await getLiveSiteSettings() : null;
-  const effectiveHours = Math.max(1, maxAgeHours ?? settings?.quotas.abandonedPendingCleanupHours ?? 6);
-  const cutoffIso = new Date(Date.now() - effectiveHours * 3600_000).toISOString();
+  const effectiveHours = Math.max(
+    0,
+    maxAgeHours ?? settings?.quotas.abandonedPendingCleanupHours ?? 6
+  );
+  const nowMs = Date.now();
+  const giftCutoffIso =
+    effectiveHours === 0
+      ? new Date(nowMs + 1000).toISOString()
+      : new Date(nowMs - effectiveHours * 3600_000).toISOString();
+  const orphanCutoffIso =
+    effectiveHours === 0
+      ? new Date(nowMs - Math.max(0, options?.orphanMinAgeMinutes ?? 0) * 60_000).toISOString()
+      : giftCutoffIso;
 
-  const orphans = await dbRepo.listOrphanMediaOlderThan(cutoffIso);
-  const abandonedGiftIds = await dbRepo.listAbandonedPendingGiftIdsOlderThan(cutoffIso);
+  const orphans = await dbRepo.listOrphanMediaOlderThan(orphanCutoffIso);
+  const abandonedGiftIds = await dbRepo.listAbandonedPendingGiftIdsOlderThan(giftCutoffIso);
 
   const storageKeysToDelete: string[] = [];
 

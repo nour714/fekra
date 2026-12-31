@@ -212,7 +212,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
         showToast("err", j.error || "فشل تنفيذ الإجراء");
         return;
       }
-      if (payload.action === "cleanup_abandoned") {
+      if (payload.action === "cleanup_abandoned" || payload.action === "cleanup_abandoned_now") {
         const json = (await res.json().catch(() => ({}))) as {
           cleanup?: {
             deletedPendingGifts: number;
@@ -692,6 +692,35 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
 
                     <button
                       type="button"
+                      disabled={busyId === "cleanup_abandoned_now" || data.pendingPaymentGifts === 0}
+                      onClick={() =>
+                        setPendingConfirm({
+                          title: "تنظيف فوري لجميع هدايا «بانتظار الدفع»؟",
+                          highlight: `${data.pendingPaymentGifts} هدية بانتظار الدفع + الملفات اليتيمة (+15د)`,
+                          description:
+                            "سيتم حذف جميع هدايا «بانتظار الدفع» التي ليس لها إيصال قيد المراجعة فوراً (بدون انتظار مهلة الساعات) مع جميع صورها وملفاتها، بالإضافة للملفات اليتيمة الأقدم من 15 دقيقة، نهائياً من قاعدة البيانات والتخزين.",
+                          confirmLabel: "نعم، نظّف الكل الآن",
+                          tone: "danger",
+                          payload: { action: "cleanup_abandoned_now" },
+                        })
+                      }
+                      className="flex min-h-[46px] w-full items-center justify-between rounded-2xl bg-rose-700 px-4 text-xs font-bold text-white shadow-2xs hover:bg-rose-800 disabled:opacity-50"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Trash2 className="h-4 w-4" />
+                        <span>
+                          {busyId === "cleanup_abandoned_now"
+                            ? "جاري التنظيف الفوري…"
+                            : "تنظيف فوري لكل «بانتظار الدفع» الآن"}
+                        </span>
+                      </span>
+                      <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px]">
+                        بدون انتظار
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setActiveTab("content")}
                       className="flex min-h-[46px] w-full items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-4 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
                     >
@@ -993,6 +1022,28 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                         {busyId === "cleanup_abandoned"
                           ? "جاري التنظيف…"
                           : `تنظيف المهجورة (+${cleanupHours}س)`}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyId === "cleanup_abandoned_now" || data.pendingPaymentGifts === 0}
+                      onClick={() =>
+                        setPendingConfirm({
+                          title: "تنظيف فوري لجميع هدايا «بانتظار الدفع»؟",
+                          highlight: `${data.pendingPaymentGifts} هدية بانتظار الدفع + الملفات اليتيمة (+15د)`,
+                          description:
+                            "سيتم حذف جميع هدايا «بانتظار الدفع» التي ليس لها إيصال قيد المراجعة فوراً (بدون انتظار مهلة الساعات) مع جميع صورها وملفاتها، بالإضافة للملفات اليتيمة الأقدم من 15 دقيقة، نهائياً من قاعدة البيانات والتخزين.",
+                          confirmLabel: "نعم، نظّف الكل الآن",
+                          tone: "danger",
+                          payload: { action: "cleanup_abandoned_now" },
+                        })
+                      }
+                      className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-rose-700 px-3.5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50 sm:min-h-[40px]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>
+                        {busyId === "cleanup_abandoned_now" ? "جاري التنظيف…" : "تنظيف الكل فوراً"}
                       </span>
                     </button>
                   </div>

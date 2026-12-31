@@ -238,4 +238,75 @@ describe("rejected order hard-delete and abandoned storage cleanup", () => {
     expect(await dbRepo.getGiftById(underReview.gift.id)).not.toBeNull();
     expect(await dbRepo.getGiftById(reuploaded.gift.id)).not.toBeNull();
   });
+
+  it("immediate cleanup (0h) removes all pending gifts without pending_review while keeping fresh <15m orphans", async () => {
+    const twentyMinAgo = new Date(Date.now() - 20 * 60_000).toISOString();
+
+    // Fresh pending_payment gift with no order (just created) -> deleted in immediate mode
+    const freshNoOrder = await dbRepo.createGift({
+      userId,
+      templateId: "crimson-seal",
+      publicToken: "tok-fresh-no-order",
+      customSlug: null,
+      status: "pending_payment",
+      tier: "basic",
+      currency: "EGP",
+      locale: "ar",
+      senderGender: "male",
+      recipientGender: "female",
+      senderName: "أحمد",
+      recipientName: "سلمى",
+      publicPreviewTitle: "وصلتك هدية خاصة",
+      secretWordHash: null,
+      secretWordHint: null,
+      unlockAt: null,
+      payload: basePayload,
+      songRef: null,
+      expiresAt: null,
+      publishedAt: null,
+    });
+
+    // Pending_review gift -> MUST remain protected even in immediate mode!
+    const underReview = await createPendingGiftWithReceipt("imm-review");
+
+    // Old orphan (20 min ago) -> deleted; fresh orphan (just uploaded) -> protected!
+    const oldOrphan = await dbRepo.createMedia({
+      giftId: null,
+      ownerId: userId,
+      kind: "photo",
+      storageKey: "uploads/old-orphan.webp",
+      mimeType: "image/webp",
+      byteSize: 1000,
+      durationSec: null,
+      caption: null,
+      revealChar: null,
+      sortOrder: 0,
+    });
+    const freshOrphan = await dbRepo.createMedia({
+      giftId: null,
+      ownerId: userId,
+      kind: "photo",
+      storageKey: "uploads/fresh-orphan.webp",
+      mimeType: "image/webp",
+      byteSize: 1000,
+      durationSec: null,
+      caption: null,
+      revealChar: null,
+      sortOrder: 0,
+    });
+
+    await patchLocalDb(dbPath, (db) => {
+      for (const m of db.media) {
+        if (m.id === oldOrphan.id) m.createdAt = twentyMinAgo;
+      }
+    });
+
+    const result = await runStorageCleanup(0, { orphanMinAgeMinutes: 15 });
+    expect(result.deletedPendingGifts).toBe(1);
+    expect(result.deletedOrphans).toBe(1);
+    expect(await dbRepo.getGiftById(freshNoOrder.id)).toBeNull();
+    expect(await dbRepo.getGiftById(underReview.gift.id)).not.toBeNull();
+    expect(await dbRepo.getMediaById(oldOrphan.id)).toBeNull();
+    expect(await dbRepo.getMediaById(freshOrphan.id)).not.toBeNull();
+  });
 });
