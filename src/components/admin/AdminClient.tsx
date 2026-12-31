@@ -728,7 +728,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                               </span>
                             </p>
                           ) : null}
-                          <p className="text-[11px] text-[var(--text-secondary)]" dir="ltr">
+                          <p className="text-[11px] text-[var(--text-secondary)]">
                             {new Date(o.createdAt).toLocaleString("ar-EG")}
                           </p>
                         </div>
@@ -928,15 +928,19 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-start text-sm">
+                  <table className="w-full border-collapse text-start text-sm">
                     <thead>
                       <tr className="border-b border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
-                        <th className="py-3 text-start font-semibold">المرسل ← المستلم</th>
-                        <th className="py-3 text-start font-semibold">القالب</th>
-                        <th className="py-3 text-start font-semibold">الحالة</th>
-                        <th className="py-3 text-start font-semibold">المشاهدات</th>
-                        <th className="py-3 text-start font-semibold">التاريخ</th>
-                        <th className="py-3 text-start font-semibold">إجراء إشرافي</th>
+                        <th className="py-3 pe-4 ps-1 text-start font-semibold whitespace-nowrap">
+                          المرسل ← المستلم
+                        </th>
+                        <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">القالب</th>
+                        <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">الحالة</th>
+                        <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">المشاهدات</th>
+                        <th className="px-4 py-3 text-start font-semibold whitespace-nowrap">التاريخ</th>
+                        <th className="py-3 pe-1 ps-4 text-start font-semibold whitespace-nowrap">
+                          إجراء إشرافي
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -957,34 +961,31 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                               key={g.id}
                               className="border-b border-[var(--border-subtle)]/60 transition-colors hover:bg-[var(--surface-canvas)]/70"
                             >
-                              <td className="py-3 font-semibold text-[var(--text-primary)]">
+                              <td className="py-3.5 pe-4 ps-1 font-semibold text-[var(--text-primary)]">
                                 {g.senderName} ← {g.recipientName}
                               </td>
-                              <td className="py-3 font-mono text-xs text-[var(--text-secondary)]">
+                              <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-[var(--text-secondary)]">
                                 {g.templateId}
                               </td>
-                              <td className="py-3">
+                              <td className="whitespace-nowrap px-4 py-3.5">
                                 <span
                                   className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}
                                 >
                                   {badge.label}
                                 </span>
                               </td>
-                              <td className="tabular-nums py-3 text-xs font-semibold">
+                              <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-xs font-semibold">
                                 {g.viewCount}
                               </td>
-                              <td
-                                className="whitespace-nowrap py-3 text-xs text-[var(--text-secondary)]"
-                                dir="ltr"
-                              >
+                              <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[var(--text-secondary)]">
                                 {new Date(g.createdAt).toLocaleDateString("ar-EG", {
                                   day: "numeric",
                                   month: "short",
                                   year: "numeric",
                                 })}
                               </td>
-                              <td className="py-3">
-                                <div className="flex flex-wrap items-center gap-3">
+                              <td className="whitespace-nowrap py-3.5 pe-1 ps-4">
+                                <div className="flex items-center gap-2">
                                   <button
                                     type="button"
                                     disabled={busyId === g.id}
@@ -995,7 +996,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                                         giftId: g.id,
                                       })
                                     }
-                                    className="text-xs font-semibold text-[var(--accent-primary)] hover:underline disabled:opacity-50"
+                                    className="rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)]/40 hover:bg-[var(--surface-muted)] disabled:opacity-50"
                                   >
                                     {g.status === "suspended" ? "إعادة تفعيل" : "إيقاف"}
                                   </button>
@@ -1011,7 +1012,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                                         void runAction({ action: "delete_gift", giftId: g.id });
                                       }
                                     }}
-                                    className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline disabled:opacity-50"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                     <span>حذف</span>

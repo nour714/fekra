@@ -1,6 +1,7 @@
 "use client";
 
 import { ExternalLink, Eye, EyeOff, Megaphone, Sparkles, Wrench } from "lucide-react";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
   isEffectiveFreePromoActive,
   type SiteSettings,
@@ -632,25 +633,24 @@ export function AdminTemplatesTab({ settings, onChange }: SettingsTabProps) {
             يُفتح تلقائياً عند دخول `/create` بدون قالب محدد، ويُربط بزر الديمو في الصفحة الرئيسية.
           </p>
         </div>
-        <select
+        <CustomSelect
           value={settings.templates.defaultTemplateId}
-          onChange={(e) =>
+          onChange={(val) =>
             onChange((prev) => ({
               ...prev,
-              templates: { ...prev.templates, defaultTemplateId: e.target.value },
+              templates: { ...prev.templates, defaultTemplateId: val },
             }))
           }
-          className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-4 text-sm font-semibold outline-none focus:border-[var(--accent-primary)] sm:min-w-[260px]"
-        >
-          {orderedTemplates.map((tpl) => {
+          options={orderedTemplates.map((tpl) => {
             const ov = settings.templates.overrides[tpl.id];
-            return (
-              <option key={tpl.id} value={tpl.id}>
-                {ov?.nameAr || tpl.nameAr} ({tpl.categoryLabelAr})
-              </option>
-            );
+            return {
+              value: tpl.id,
+              label: ov?.nameAr || tpl.nameAr,
+              description: tpl.categoryLabelAr,
+            };
           })}
-        </select>
+          className="w-full sm:w-[300px]"
+        />
       </section>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">

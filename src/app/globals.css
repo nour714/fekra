@@ -42,6 +42,11 @@ body {
   font-family: var(--font-aref-ruqaa), Georgia, serif;
 }
 
+.admin-cairo,
+.admin-cairo .font-display {
+  font-family: var(--font-cairo), system-ui, -apple-system, sans-serif;
+}
+
 .paper-grain {
   background-image: radial-gradient(rgba(24, 19, 26, 0.03) 1px, transparent 0);
   background-size: 16px 16px;
