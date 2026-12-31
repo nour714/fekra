@@ -96,6 +96,11 @@ export async function PATCH(request: Request) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "يجب تسجيل الدخول" }, { status: 401 });
     }
-    return NextResponse.json({ error: "فشل تنفيذ الإجراء" }, { status: 500 });
+    console.error("[api/admin/overview] PATCH error:", err);
+    const detail = err instanceof Error ? err.message.slice(0, 140) : "";
+    return NextResponse.json(
+      { error: detail ? `فشل تنفيذ الإجراء (${detail})` : "فشل تنفيذ الإجراء" },
+      { status: 500 }
+    );
   }
 }

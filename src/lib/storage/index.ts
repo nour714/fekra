@@ -602,9 +602,15 @@ export async function deleteMediaObjects(keys: string[]): Promise<void> {
       const supabase = await createSupabaseStorageClient();
       const bucket = getSupabaseStorageBucket();
       const BATCH_SIZE = 100;
+      const chunks: string[][] = [];
       for (let i = 0; i < safeKeys.length; i += BATCH_SIZE) {
-        const chunk = safeKeys.slice(i, i + BATCH_SIZE);
-        await supabase.storage.from(bucket).remove(chunk);
+        chunks.push(safeKeys.slice(i, i + BATCH_SIZE));
+      }
+      // Run chunks in bounded parallel groups of 4 to stay fast within serverless timeouts
+      for (let i = 0; i < chunks.length; i += 4) {
+        await Promise.allSettled(
+          chunks.slice(i, i + 4).map((chunk) => supabase.storage.from(bucket).remove(chunk))
+        );
       }
     } catch {
       // Best-effort delete; do not fail user gift deletion on storage cleanup error
@@ -612,7 +618,9 @@ export async function deleteMediaObjects(keys: string[]): Promise<void> {
 
     if (hasVercelBlobConfig() && !isVercelBlobCircuitOpen()) {
       try {
-        await blobDel(safeKeys);
+        await blobDel(safeKeys, {
+          abortSignal: AbortSignal.timeout(VERCEL_BLOB_FETCH_TIMEOUT_MS),
+        });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes("403") || msg.includes("suspended")) {

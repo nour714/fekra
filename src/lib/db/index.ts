@@ -796,7 +796,7 @@ export const dbRepo = {
             and(
               sql`EXISTS (SELECT 1 FROM ${schema.orders} o WHERE o.gift_id = ${schema.gifts.id} AND o.status = 'rejected')`,
               sql`NOT EXISTS (SELECT 1 FROM ${schema.orders} o WHERE o.gift_id = ${schema.gifts.id} AND o.status IN ('pending_review', 'approved'))`,
-              sql`(SELECT MAX(COALESCE(o.reviewed_at, o.created_at)) FROM ${schema.orders} o WHERE o.gift_id = ${schema.gifts.id}) < ${cutoffDate}`
+              sql`(SELECT MAX(COALESCE(o.reviewed_at, o.created_at)) FROM ${schema.orders} o WHERE o.gift_id = ${schema.gifts.id}) < ${cutoffIso}::timestamptz`
             )
           )
         )
@@ -833,28 +833,38 @@ export const dbRepo = {
       return storageKeys;
     }
     const db = getPgDb();
-    return db.transaction(async (tx) => {
-      const orderRows = await tx
-        .select({ receiptMediaId: schema.orders.receiptMediaId })
-        .from(schema.orders)
-        .where(inArray(schema.orders.giftId, ids));
-      const receiptMediaIds = Array.from(new Set(orderRows.map((o) => o.receiptMediaId)));
-      const mediaRows = await tx
-        .select({ storageKey: schema.giftMedia.storageKey })
-        .from(schema.giftMedia)
-        .where(
-          receiptMediaIds.length > 0
-            ? or(inArray(schema.giftMedia.giftId, ids), inArray(schema.giftMedia.id, receiptMediaIds))
-            : inArray(schema.giftMedia.giftId, ids)
-        );
-      // Delete orders before gifts/gift_media to satisfy orders.receipt_media_id ON DELETE RESTRICT
-      await tx.delete(schema.orders).where(inArray(schema.orders.giftId, ids));
-      if (receiptMediaIds.length > 0) {
-        await tx.delete(schema.giftMedia).where(inArray(schema.giftMedia.id, receiptMediaIds));
-      }
-      await tx.delete(schema.gifts).where(inArray(schema.gifts.id, ids));
-      return Array.from(new Set(mediaRows.map((m) => m.storageKey)));
-    });
+    const CHUNK_SIZE = 100;
+    const allStorageKeys = new Set<string>();
+    for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+      const chunkIds = ids.slice(i, i + CHUNK_SIZE);
+      const chunkKeys = await db.transaction(async (tx) => {
+        const orderRows = await tx
+          .select({ receiptMediaId: schema.orders.receiptMediaId })
+          .from(schema.orders)
+          .where(inArray(schema.orders.giftId, chunkIds));
+        const receiptMediaIds = Array.from(new Set(orderRows.map((o) => o.receiptMediaId)));
+        const mediaRows = await tx
+          .select({ storageKey: schema.giftMedia.storageKey })
+          .from(schema.giftMedia)
+          .where(
+            receiptMediaIds.length > 0
+              ? or(
+                  inArray(schema.giftMedia.giftId, chunkIds),
+                  inArray(schema.giftMedia.id, receiptMediaIds)
+                )
+              : inArray(schema.giftMedia.giftId, chunkIds)
+          );
+        // Delete orders before gifts/gift_media to satisfy orders.receipt_media_id ON DELETE RESTRICT
+        await tx.delete(schema.orders).where(inArray(schema.orders.giftId, chunkIds));
+        if (receiptMediaIds.length > 0) {
+          await tx.delete(schema.giftMedia).where(inArray(schema.giftMedia.id, receiptMediaIds));
+        }
+        await tx.delete(schema.gifts).where(inArray(schema.gifts.id, chunkIds));
+        return mediaRows.map((m) => m.storageKey);
+      });
+      for (const k of chunkKeys) allStorageKeys.add(k);
+    }
+    return Array.from(allStorageKeys);
   },
 
   async deleteMediaByIds(ids: string[]): Promise<void> {
@@ -866,7 +876,11 @@ export const dbRepo = {
       return;
     }
     const db = getPgDb();
-    await db.delete(schema.giftMedia).where(inArray(schema.giftMedia.id, ids));
+    const CHUNK_SIZE = 100;
+    for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+      const chunkIds = ids.slice(i, i + CHUNK_SIZE);
+      await db.delete(schema.giftMedia).where(inArray(schema.giftMedia.id, chunkIds));
+    }
   },
 
   // Rate limiting attempts
