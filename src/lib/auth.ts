@@ -58,12 +58,23 @@ function parseDevSessionToken(token: string | undefined): AuthSession | null {
   }
 }
 
-const AUTH_CLAIMS_TIMEOUT_MS = 2_500;
-const AUTH_USER_TIMEOUT_MS = 4_000;
+const AUTH_CLAIMS_TIMEOUT_MS = 5_000;
+const AUTH_USER_TIMEOUT_MS = 6_000;
+// Match ONLY exact Supabase auth token cookies (single or chunked .0, .1, ...).
+// Crucially excludes `sb-<ref>-auth-token-code-verifier`!
+const SUPABASE_AUTH_TOKEN_COOKIE_RE = /^sb-[a-z0-9_-]+-auth-token(?:\.\d+)?$/i;
 
-function extractSupabaseAccessToken(cookiesList: Array<{ name: string; value: string }>): string | null {
+export function hasSupabaseAuthTokenCookie(
+  cookiesList: Array<{ name: string; value: string }>
+): boolean {
+  return cookiesList.some((c) => SUPABASE_AUTH_TOKEN_COOKIE_RE.test(c.name) && Boolean(c.value));
+}
+
+export function extractSupabaseAccessToken(
+  cookiesList: Array<{ name: string; value: string }>
+): string | null {
   const authCookies = cookiesList.filter(
-    (c) => c.name.startsWith("sb-") && c.name.includes("-auth-token")
+    (c) => SUPABASE_AUTH_TOKEN_COOKIE_RE.test(c.name) && Boolean(c.value)
   );
   if (authCookies.length === 0) return null;
 
@@ -169,15 +180,17 @@ export async function getSession(): Promise<AuthSession | null> {
 
   if (hasSupabaseConfig()) {
     const allCookies = cookieStore.getAll();
-    const accessToken = extractSupabaseAccessToken(allCookies);
-    if (!accessToken) {
+    if (!hasSupabaseAuthTokenCookie(allCookies)) {
       return null;
     }
 
     // Fast path 1: Local HS256 verification via SUPABASE_JWT_SECRET (0ms, zero Auth server hits)
-    const localSession = verifySupabaseJwtLocally(accessToken);
-    if (localSession) {
-      return localSession;
+    const accessToken = extractSupabaseAccessToken(allCookies);
+    if (accessToken) {
+      const localSession = verifySupabaseJwtLocally(accessToken);
+      if (localSession) {
+        return localSession;
+      }
     }
 
     const supabase = createServerClient(

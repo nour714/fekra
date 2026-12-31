@@ -15,7 +15,7 @@ function hasClientSessionCookie(): boolean {
   if (typeof document === "undefined") return false;
   return document.cookie
     .split(";")
-    .some((part) => part.trim().startsWith("sb-") && part.includes("-auth-token"));
+    .some((part) => /^sb-[a-z0-9_-]+-auth-token(?:\.\d+)?=.+/i.test(part.trim()));
 }
 
 export function SiteHeader({ isLoggedIn }: SiteHeaderProps) {

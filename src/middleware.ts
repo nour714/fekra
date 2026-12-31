@@ -3,6 +3,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 const REFRESH_BUFFER_SEC = 5 * 60; // Only refresh via Supabase Auth when < 5 min remain
 const MIDDLEWARE_AUTH_TIMEOUT_MS = 3_500;
+const SUPABASE_AUTH_TOKEN_COOKIE_RE = /^sb-[a-z0-9_-]+-auth-token(?:\.\d+)?$/i;
 
 function decodeBase64UrlToString(b64url: string): string {
   const padded = b64url.replace(/-/g, "+").replace(/_/g, "/");
@@ -17,7 +18,7 @@ function decodeBase64UrlToString(b64url: string): string {
  */
 function readSupabaseTokenExpirySec(cookies: Array<{ name: string; value: string }>): number | null {
   const authCookies = cookies.filter(
-    (c) => c.name.startsWith("sb-") && c.name.includes("-auth-token")
+    (c) => SUPABASE_AUTH_TOKEN_COOKIE_RE.test(c.name) && Boolean(c.value)
   );
   if (authCookies.length === 0) return null;
 
@@ -74,7 +75,7 @@ export async function middleware(request: NextRequest) {
 
   const allCookies = request.cookies.getAll();
   const hasAuthCookie = allCookies.some(
-    (cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token")
+    (cookie) => SUPABASE_AUTH_TOKEN_COOKIE_RE.test(cookie.name) && Boolean(cookie.value)
   );
 
   if (!hasAuthCookie) {
