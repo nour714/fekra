@@ -4,6 +4,7 @@ import { APP_CONFIG } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
 import type { MediaKind } from "@/lib/db/types";
 import { generateUuid, getClientIp, verifyTurnstileToken } from "@/lib/security";
+import { getLiveSiteSettings } from "@/lib/site-settings-server";
 import { putMediaObject } from "@/lib/storage";
 import { verifyMagicBytes } from "@/lib/validation";
 
@@ -44,11 +45,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "فشل التحقق الأمني" }, { status: 400 });
     }
 
+    const settings = await getLiveSiteSettings();
+
     // Daily upload quota per account (admins bypass quota)
     if (session.role !== "admin") {
       const dayAgoIso = new Date(Date.now() - 86400_000).toISOString();
       const recentUploads = await dbRepo.countUploadsByUserSince(session.userId, dayAgoIso);
-      if (recentUploads >= APP_CONFIG.quotas.maxUploadsPerUserPerDay) {
+      if (recentUploads >= settings.quotas.maxUploadsPerUserPerDay) {
         return NextResponse.json(
           { error: "وصلت للحد اليومي لرفع الملفات. جرّب غداً." },
           { status: 429 }
@@ -85,9 +88,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (isAudio && durationRaw > APP_CONFIG.quotas.maxVoiceDurationSec + 3) {
+    if (isAudio && durationRaw > settings.quotas.maxVoiceDurationSec + 3) {
       return NextResponse.json(
-        { error: `المدة القصوى للتسجيل الصوتي ${APP_CONFIG.quotas.maxVoiceDurationSec} ثانية` },
+        { error: `المدة القصوى للتسجيل الصوتي ${settings.quotas.maxVoiceDurationSec} ثانية` },
         { status: 400 }
       );
     }
@@ -117,7 +120,7 @@ export async function POST(request: Request) {
       storageKey,
       mimeType: normalizedMime,
       byteSize: bytes.byteLength,
-      durationSec: isAudio && durationRaw > 0 ? Math.min(Math.round(durationRaw), APP_CONFIG.quotas.maxVoiceDurationSec) : null,
+      durationSec: isAudio && durationRaw > 0 ? Math.min(Math.round(durationRaw), settings.quotas.maxVoiceDurationSec) : null,
       caption: null,
       revealChar: null,
       sortOrder: 0,

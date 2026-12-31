@@ -13,10 +13,16 @@ import {
   X,
 } from "lucide-react";
 import { AUDIO_LIBRARY, getAudioTrackById } from "@/lib/audio-library";
-import { APP_CONFIG, isFreePromoActive } from "@/lib/config";
+import { APP_CONFIG } from "@/lib/config";
 import type { RecipientGender, SenderGender } from "@/lib/copy-gender";
 import type { RecipientGiftView } from "@/lib/db/types";
-import { getTemplateById, TEMPLATES } from "@/lib/templates";
+import {
+  getDefaultSiteSettings,
+  getEffectiveTemplates,
+  isEffectiveFreePromoActive,
+  type SiteSettings,
+} from "@/lib/site-settings";
+import { getTemplateById } from "@/lib/templates";
 import { GiftExperience } from "../gift/GiftExperience";
 import { ArabicDatePicker } from "../ui/ArabicDatePicker";
 import { CustomSelect } from "../ui/CustomSelect";
@@ -110,12 +116,15 @@ function toLocalDateTimeInput(iso: string | null | undefined): string {
 interface GiftBuilderProps {
   initialIsLoggedIn: boolean;
   editGiftId?: string | null;
+  siteSettings?: SiteSettings;
 }
 
-export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps) {
+export function GiftBuilder({ initialIsLoggedIn, editGiftId, siteSettings }: GiftBuilderProps) {
+  const cfg = siteSettings ?? getDefaultSiteSettings();
+  const activeTemplates = useMemo(() => getEffectiveTemplates(cfg), [cfg]);
   const router = useRouter();
   const params = useSearchParams();
-  const queryTemplate = params.get("template") || "crimson-seal";
+  const queryTemplate = params.get("template") || cfg.templates.defaultTemplateId || "crimson-seal";
 
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<DraftState>(() => makeInitialDraft(queryTemplate));
@@ -126,7 +135,9 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(initialIsLoggedIn);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [freePromoEligible, setFreePromoEligible] = useState<boolean>(() => isFreePromoActive());
+  const [freePromoEligible, setFreePromoEligible] = useState<boolean>(() =>
+    cfg.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(cfg)
+  );
 
   // Restore saved local draft or fetch existing gift in edit mode
   useEffect(() => {
@@ -449,8 +460,8 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
               : isAdmin
                 ? "حساب الأدمن: إنشاء ونشر مفتوح بلا حد أقصى وبدون دفع."
                 : freePromoEligible
-                  ? `أول هدية مجانية لفترة محدودة (بدل ${APP_CONFIG.pricing.templatePriceEgp} ج.م) — وتُحفظ مسودتك تلقائياً.`
-                  : `سعر القالب ${APP_CONFIG.pricing.templatePriceEgp} ج.م (فودافون كاش أو انستا باي) — المعاينة الحية مجانية.`}
+                  ? `أول هدية مجانية لفترة محدودة (بدل ${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr}) — وتُحفظ مسودتك تلقائياً.`
+                  : `سعر القالب ${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr} (فودافون كاش أو انستا باي) — المعاينة الحية مجانية.`}
           </p>
         </div>
 
@@ -508,7 +519,7 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
               <div>
                 <p className="mb-2.5 text-sm font-semibold text-[var(--text-primary)]">اختر القالب</p>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                  {TEMPLATES.map((tpl) => {
+                  {activeTemplates.map((tpl) => {
                     const selected = draft.templateId === tpl.id;
                     return (
                       <button
@@ -797,10 +808,10 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                   <p className="mt-1 text-amber-900">
                     تفعيل هذه الهدية الإضافية يتطلب تحويل{" "}
                     <strong className="tabular-nums">
-                      {APP_CONFIG.pricing.templatePriceEgp} {APP_CONFIG.pricing.currencyAr}
+                      {cfg.pricing.templatePriceEgp} {cfg.pricing.currencyAr}
                     </strong>{" "}
                     (فودافون كاش أو إنستاباي) بعد الإنشاء — وتُحذف الهدايا غير المدفوعة وملفاتها تلقائياً
-                    بعد 6 ساعات.
+                    بعد {cfg.quotas.abandonedPendingCleanupHours} ساعات.
                   </p>
                 </div>
               ) : null}
@@ -862,6 +873,7 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                 isLoggedIn={isLoggedIn}
                 uploadedMediaId={draft.voiceNoteMediaId}
                 uploadedPreviewUrl={draft.voiceNotePreviewUrl}
+                maxDurationSec={cfg.quotas.maxVoiceDurationSec}
                 onUploaded={(id, url) =>
                   setDraft((prev) => ({
                     ...prev,
@@ -894,6 +906,7 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
               <ImageUploader
                 isLoggedIn={isLoggedIn}
                 photos={draft.photos}
+                maxPhotos={cfg.quotas.maxPhotosPerGift}
                 onChange={(next) => update("photos", next)}
                 onRequireAuth={goToAuth}
               />
@@ -1000,8 +1013,8 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId }: GiftBuilderProps)
                       : isAdmin
                         ? "انشر الهدية مباشرة (أدمن)"
                         : freePromoEligible
-                          ? `انشر هديتك مجاناً (بدل ${APP_CONFIG.pricing.templatePriceEgp} ج.م)`
-                          : `متابعة للدفع (${APP_CONFIG.pricing.templatePriceEgp} ج.م)`}
+                          ? `انشر هديتك مجاناً (بدل ${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr})`
+                          : `متابعة للدفع (${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr})`}
                 </span>
               </button>
             )}

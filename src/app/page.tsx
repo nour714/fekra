@@ -1,6 +1,7 @@
 import { getSession } from "@/lib/auth";
 import { APP_CONFIG } from "@/lib/config";
 import { HOME_FAQS } from "@/lib/occasions-seo";
+import { getLiveSiteSettings } from "@/lib/site-settings-server";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PromoBanner } from "@/components/ui/PromoBanner";
 import { SiteFooter } from "@/components/ui/SiteFooter";
@@ -10,7 +11,7 @@ import { LandingClient } from "@/components/landing/LandingClient";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const session = await getSession();
+  const [session, settings] = await Promise.all([getSession(), getLiveSiteSettings()]);
 
   const websiteSchema = {
     "@context": "https://schema.org",
@@ -61,12 +62,20 @@ export default async function HomePage() {
       <JsonLd data={websiteSchema} />
       <JsonLd data={webAppSchema} />
       <JsonLd data={faqSchema} />
-      <PromoBanner />
+      {settings.content.announcementEnabled && settings.content.announcementText ? (
+        <div
+          role="status"
+          className="border-b border-amber-300/40 bg-amber-50 px-4 py-2 text-center text-xs font-semibold text-amber-950 sm:text-sm"
+        >
+          {settings.content.announcementText}
+        </div>
+      ) : null}
+      <PromoBanner settings={settings} />
       <SiteHeader isLoggedIn={Boolean(session)} userEmail={session?.email} />
       <div className="flex-1">
-        <LandingClient />
+        <LandingClient settings={settings} />
       </div>
-      <SiteFooter />
+      <SiteFooter settings={settings} />
     </div>
   );
 }

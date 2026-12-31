@@ -9,6 +9,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const result = await runStorageCleanup(6);
+  const result = await runStorageCleanup();
   return NextResponse.json({ ok: true, ...result });
 }

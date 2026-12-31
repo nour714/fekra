@@ -15,6 +15,7 @@ export interface BuilderPhotoItem {
 interface ImageUploaderProps {
   isLoggedIn: boolean;
   photos: BuilderPhotoItem[];
+  maxPhotos?: number;
   onChange: (next: BuilderPhotoItem[]) => void;
   onRequireAuth: () => void;
 }
@@ -22,6 +23,7 @@ interface ImageUploaderProps {
 export function ImageUploader({
   isLoggedIn,
   photos,
+  maxPhotos = APP_CONFIG.quotas.maxPhotosPerGift,
   onChange,
   onRequireAuth,
 }: ImageUploaderProps) {
@@ -39,9 +41,9 @@ export function ImageUploader({
       return;
     }
 
-    const remaining = APP_CONFIG.quotas.maxPhotosPerGift - photos.length;
+    const remaining = maxPhotos - photos.length;
     if (remaining <= 0) {
-      setError(`الحد الأقصى ${APP_CONFIG.quotas.maxPhotosPerGift} صور للهدية.`);
+      setError(`الحد الأقصى ${maxPhotos} صور للهدية.`);
       return;
     }
 
@@ -107,7 +109,7 @@ export function ImageUploader({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm font-semibold text-[var(--text-primary)]">
-            معرض الصور ({photos.length}/{APP_CONFIG.quotas.maxPhotosPerGift})
+            معرض الصور ({photos.length}/{maxPhotos})
           </p>
           <p className="text-xs text-[var(--text-secondary)]">
             تُضغط تلقائياً وتُزال بيانات الموقع (GPS) لحماية خصوصيتك.
@@ -122,7 +124,7 @@ export function ImageUploader({
             accept="image/jpeg,image/png,image/webp"
             multiple
             className="sr-only"
-            disabled={uploading || photos.length >= APP_CONFIG.quotas.maxPhotosPerGift}
+            disabled={uploading || photos.length >= maxPhotos}
             onChange={handleFiles}
           />
         </label>

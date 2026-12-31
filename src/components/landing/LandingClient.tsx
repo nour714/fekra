@@ -14,12 +14,16 @@ import {
   Sparkles,
   Wand2,
 } from "lucide-react";
-import { APP_CONFIG, isFreePromoActive } from "@/lib/config";
 import { HOME_FAQS, OCCASION_PAGES } from "@/lib/occasions-seo";
+import {
+  getDefaultSiteSettings,
+  getEffectiveTemplates,
+  isEffectiveFreePromoActive,
+  type SiteSettings,
+} from "@/lib/site-settings";
 import {
   CATEGORY_LABELS,
   getTemplateById,
-  getTemplatesByCategory,
   type TemplateCategory,
 } from "@/lib/templates";
 
@@ -37,13 +41,15 @@ const CATEGORIES: Array<TemplateCategory | "all"> = [
 
 const HERO_DEMO = getTemplateById("crimson-seal");
 
-export function LandingClient() {
+export function LandingClient({ settings }: { settings?: SiteSettings }) {
+  const cfg = settings ?? getDefaultSiteSettings();
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | "all">("all");
   const [sealCracked, setSealCracked] = useState(true);
 
-  const visibleTemplates = getTemplatesByCategory(activeCategory);
-  const promoActive = isFreePromoActive();
-  const priceEgp = APP_CONFIG.pricing.templatePriceEgp;
+  const visibleTemplates = getEffectiveTemplates(cfg, { category: activeCategory });
+  const promoActive = isEffectiveFreePromoActive(cfg);
+  const priceEgp = cfg.pricing.templatePriceEgp;
+  const currencyAr = cfg.pricing.currencyAr;
 
   return (
     <main id="main-content">
@@ -59,25 +65,31 @@ export function LandingClient() {
           <div className="space-y-6 text-start lg:col-span-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-gold)]/40 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-gold-text)] shadow-2xs">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              {promoActive ? (
+              {cfg.content.heroBadgeCustomText ? (
+                <span>{cfg.content.heroBadgeCustomText}</span>
+              ) : promoActive ? (
                 <span>
                   عرض محدود: أول هدية مجاناً بدل{" "}
-                  <span className="line-through opacity-75">{priceEgp} ج.م</span>
+                  <span className="line-through opacity-75">
+                    {priceEgp} {currencyAr}
+                  </span>
                 </span>
               ) : (
-                <span>سعر القالب {priceEgp} ج.م فقط — فودافون كاش / انستا باي</span>
+                <span>
+                  سعر القالب {priceEgp} {currencyAr} فقط — فودافون كاش / انستا باي
+                </span>
               )}
             </div>
 
             <h1 className="font-display text-4xl font-bold leading-[1.2] text-[var(--text-primary)] sm:text-5xl lg:text-6xl">
-              مش مجرّد رسالة…
+              {cfg.content.heroTitleLine1}
               <span className="mt-1 block text-[var(--accent-primary)]">
-                هدية تفاعلية تُفتح كالظرف وتُحفظ للذكرى.
+                {cfg.content.heroTitleLine2}
               </span>
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
-              اختار قالباً، خصّصه بصورك وصوتك وكلمة سر ومفاجأة خدش بمعاينة حية، وشارك رابطاً خاصاً أو QR Code على واتساب في دقيقتين — بدون أي انتظار أو شغل يدوي.
+              {cfg.content.heroSubtitle}
             </p>
 
             <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
@@ -86,14 +98,14 @@ export function LandingClient() {
                 className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 text-base font-bold text-white shadow-lg shadow-[#8e1f3f]/20 transition-all hover:-translate-y-0.5 hover:bg-[var(--accent-primary-hover)] sm:w-auto"
               >
                 <Wand2 className="h-5 w-5" aria-hidden="true" />
-                <span>اصنع هديتك مجاناً</span>
+                <span>{cfg.content.heroPrimaryCta}</span>
               </Link>
               <Link
-                href="/demo/crimson-seal"
+                href={`/demo/${cfg.templates.defaultTemplateId}`}
                 className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white px-6 text-base font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)] sm:w-auto"
               >
                 <Eye className="h-5 w-5" aria-hidden="true" />
-                <span>جرّب الديمو الحي</span>
+                <span>{cfg.content.heroSecondaryCta}</span>
               </Link>
             </div>
           </div>
@@ -461,7 +473,7 @@ export function LandingClient() {
 
         <div className="rounded-3xl border border-[var(--border-subtle)] bg-white p-6 sm:p-8">
           <h2 className="font-display text-2xl font-bold text-[var(--text-primary)] sm:text-3xl">
-            الأسئلة الشائعة عن {APP_CONFIG.brandNameAr}
+            الأسئلة الشائعة عن {cfg.content.brandNameAr}
           </h2>
           <div className="mt-5 divide-y divide-[var(--border-subtle)]">
             {HOME_FAQS.map((faq) => (
@@ -487,7 +499,7 @@ export function LandingClient() {
           جاهز تفرح شخص غالي عليك النهاردة؟
         </h2>
         <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-          التجربة مجانية تماماً خلال مرحلة الإطلاق على {APP_CONFIG.brandNameAr} — بدون بطاقة بنكية وبدون انتظار.
+          التجربة مجانية تماماً خلال مرحلة الإطلاق على {cfg.content.brandNameAr} — بدون بطاقة بنكية وبدون انتظار.
         </p>
         <Link
           href="/create"

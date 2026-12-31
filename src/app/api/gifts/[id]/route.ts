@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { APP_CONFIG, isGiftFreeForUser } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
 import { findRemovedGiftMedia } from "@/lib/media-cleanup";
 import { hashSecretWord, safeExternalUrl } from "@/lib/security";
+import { isEffectiveGiftFreeForUser } from "@/lib/site-settings";
+import { getLiveSiteSettings } from "@/lib/site-settings-server";
 import { deleteMediaObjects } from "@/lib/storage";
 import { hasGiftNameMutation, updateGiftSchema } from "@/lib/validation";
 
@@ -80,6 +81,7 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
       );
     }
 
+    const settings = await getLiveSiteSettings();
     const patch: Parameters<typeof dbRepo.updateGift>[1] = {};
     if (data.templateId !== undefined) patch.templateId = data.templateId;
     if (data.senderGender !== undefined) patch.senderGender = data.senderGender;
@@ -97,9 +99,15 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
         // Keep suspended until admin restores it
       } else if (gift.status === "draft" && data.status === "active" && session.role !== "admin") {
         const usedCount = await dbRepo.countUserUsedFreeGiftQuota(session.userId);
-        const claimedFree = isGiftFreeForUser(usedCount)
-          ? await dbRepo.claimFreeGiftSlot(session.userId, APP_CONFIG.pricing.freePromoGiftsPerUser)
-          : false;
+        const claimedFree =
+          settings.pricing.templatePriceEgp <= 0
+            ? true
+            : isEffectiveGiftFreeForUser(settings, usedCount)
+              ? await dbRepo.claimFreeGiftSlot(
+                  session.userId,
+                  settings.pricing.freePromoGiftsPerUser
+                )
+              : false;
         if (claimedFree) {
           patch.status = "active";
           patch.tier = "free";
@@ -159,7 +167,7 @@ export async function PATCH(request: Request, ctx: RouteCtx) {
     return NextResponse.json({
       gift: { ...rest, hasSecretWord: Boolean(secretWordHash) },
       requiresPayment,
-      amountEgp: requiresPayment ? APP_CONFIG.pricing.templatePriceEgp : 0,
+      amountEgp: requiresPayment ? settings.pricing.templatePriceEgp : 0,
       checkoutUrl: requiresPayment ? `/checkout/${updated.id}` : null,
     });
   } catch (err) {

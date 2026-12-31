@@ -10,6 +10,7 @@ interface VoiceRecorderProps {
   isLoggedIn: boolean;
   uploadedMediaId: string | null;
   uploadedPreviewUrl: string | null;
+  maxDurationSec?: number;
   onUploaded: (mediaId: string, previewUrl: string, durationSec: number) => void;
   onClear: () => void;
   onRequireAuth: () => void;
@@ -19,6 +20,7 @@ export function VoiceRecorder({
   isLoggedIn,
   uploadedMediaId,
   uploadedPreviewUrl,
+  maxDurationSec = APP_CONFIG.quotas.maxVoiceDurationSec,
   onUploaded,
   onClear,
   onRequireAuth,
@@ -121,7 +123,7 @@ export function VoiceRecorder({
       timerRef.current = window.setInterval(() => {
         secondsRef.current += 1;
         setSeconds(secondsRef.current);
-        if (secondsRef.current >= APP_CONFIG.quotas.maxVoiceDurationSec) {
+        if (secondsRef.current >= maxDurationSec) {
           recorder.stop();
         }
       }, 1000);
@@ -150,6 +152,7 @@ export function VoiceRecorder({
     setStatusMsg("جاري تجهيز الملف…");
     try {
       const prepared = await extractAudioFromMediaFile(file, {
+        maxDurationSec,
         onProgress: (msg) => setStatusMsg(msg),
       });
       await uploadBlob(prepared.blob, prepared.extension, prepared.durationSec);
@@ -194,7 +197,7 @@ export function VoiceRecorder({
           </p>
           <p className="text-xs text-[var(--text-secondary)]">
             سجّل بصوتك أو ارفع ملف صوتي أو فيديو وسنستخرج منه الصوت تلقائياً — يشتغل فور فتح الظرف (حتى{" "}
-            {APP_CONFIG.quotas.maxVoiceDurationSec} ثانية)
+            {maxDurationSec} ثانية)
           </p>
         </div>
       </div>
@@ -236,7 +239,7 @@ export function VoiceRecorder({
             >
               <Square className="h-4 w-4 fill-current" />
               <span className="tabular-nums">
-                إيقاف ({seconds}/{APP_CONFIG.quotas.maxVoiceDurationSec}ث)
+                إيقاف ({seconds}/{maxDurationSec}ث)
               </span>
             </button>
           )}

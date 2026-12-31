@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { APP_CONFIG } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
 import { notifyAdminNewOrder } from "@/lib/notifications";
+import { getLiveSiteSettings } from "@/lib/site-settings-server";
 import { createOrderSchema } from "@/lib/validation";
 
 export async function GET(request: Request) {
@@ -22,7 +22,10 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "غير مصرّح" }, { status: 403 });
     }
 
-    const order = await dbRepo.getLatestOrderByGiftId(gift.id);
+    const [order, settings] = await Promise.all([
+      dbRepo.getLatestOrderByGiftId(gift.id),
+      getLiveSiteSettings(),
+    ]);
     return NextResponse.json({
       gift: {
         id: gift.id,
@@ -39,7 +42,7 @@ export async function GET(request: Request) {
             receiptUrl: `/api/media/${order.receiptMediaId}`,
           }
         : null,
-      amountEgp: APP_CONFIG.pricing.templatePriceEgp,
+      amountEgp: settings.pricing.templatePriceEgp,
     });
   } catch (err) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {
@@ -92,10 +95,11 @@ export async function POST(request: Request) {
       await dbRepo.updateGift(gift.id, { status: "pending_payment" });
     }
 
+    const settings = await getLiveSiteSettings();
     const order = await dbRepo.createOrder({
       userId: session.userId,
       giftId: gift.id,
-      amountEgp: APP_CONFIG.pricing.templatePriceEgp,
+      amountEgp: settings.pricing.templatePriceEgp,
       provider,
       senderRef: senderRef || null,
       receiptMediaId: media.id,

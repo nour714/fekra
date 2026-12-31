@@ -17,6 +17,7 @@ import {
 import { APP_CONFIG } from "@/lib/config";
 import type { OrderStatus, PaymentProviderType } from "@/lib/db/types";
 import { compressImageFile } from "@/lib/image-compress";
+import { getDefaultSiteSettings, type SiteSettings } from "@/lib/site-settings";
 import { getTemplateById } from "@/lib/templates";
 import { QrModal } from "../ui/QrModal";
 
@@ -43,7 +44,14 @@ interface CheckoutState {
   amountEgp: number;
 }
 
-export function CheckoutClient({ giftId }: { giftId: string }) {
+export function CheckoutClient({
+  giftId,
+  siteSettings,
+}: {
+  giftId: string;
+  siteSettings?: SiteSettings;
+}) {
+  const cfg = siteSettings ?? getDefaultSiteSettings();
   const [data, setData] = useState<CheckoutState | null>(null);
   const [loading, setLoading] = useState(true);
   const [provider, setProvider] = useState<PaymentProviderType>("instapay");
@@ -180,8 +188,8 @@ export function CheckoutClient({ giftId }: { giftId: string }) {
       ? `${window.location.origin}/g/${data.gift.customSlug || data.gift.publicToken}`
       : `${APP_CONFIG.appUrl}/g/${data.gift.customSlug || data.gift.publicToken}`;
 
-  const vfNumber = APP_CONFIG.pricing.vodafoneCashNumber;
-  const instaAddr = APP_CONFIG.pricing.instaPayAddress;
+  const vfNumber = cfg.pricing.vodafoneCashNumber;
+  const instaAddr = cfg.pricing.instaPayAddress;
 
   // Already active / approved
   if (data.gift.status === "active") {
@@ -285,7 +293,7 @@ export function CheckoutClient({ giftId }: { giftId: string }) {
         <div className="rounded-2xl border border-[var(--accent-gold)]/50 bg-[#FDF8EC] px-4 py-2 text-center">
           <p className="text-[11px] font-medium text-[#7D5618]">المبلغ المطلوب</p>
           <p className="font-display text-2xl font-bold text-[var(--accent-primary)]">
-            {data.amountEgp} {APP_CONFIG.pricing.currencyAr}
+            {data.amountEgp} {cfg.pricing.currencyAr}
           </p>
         </div>
       </div>

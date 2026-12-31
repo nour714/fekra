@@ -1,9 +1,12 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Wrench } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { GiftBuilder } from "@/components/builder/GiftBuilder";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { APP_CONFIG } from "@/lib/config";
+import { getLiveSiteSettings } from "@/lib/site-settings-server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,20 +22,52 @@ export default async function CreateGiftPage({
 }: {
   searchParams: Promise<{ edit?: string }>;
 }) {
-  const [session, sp] = await Promise.all([getSession(), searchParams]);
+  const [session, sp, settings] = await Promise.all([
+    getSession(),
+    searchParams,
+    getLiveSiteSettings(),
+  ]);
+  const isMaintenanceBlocked = settings.content.maintenanceEnabled && session?.role !== "admin";
+
   return (
     <div className="min-h-[100dvh] bg-[var(--surface-canvas)]">
       <SiteHeader isLoggedIn={Boolean(session)} userEmail={session?.email} />
       <main id="main-content">
-        <Suspense
-          fallback={
-            <div className="flex min-h-[60vh] items-center justify-center text-sm text-[var(--text-secondary)]">
-              جاري فتح استوديو التصميم…
+        {isMaintenanceBlocked ? (
+          <div className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-4 text-center">
+            <div className="w-full space-y-4 rounded-3xl border border-[var(--border-subtle)] bg-white p-8 shadow-sm">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+                <Wrench className="h-7 w-7" aria-hidden="true" />
+              </div>
+              <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">
+                استوديو التصميم في صيانة سريعة
+              </h1>
+              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                {settings.content.maintenanceMessage}
+              </p>
+              <Link
+                href="/"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--accent-primary)] px-6 text-sm font-bold text-white"
+              >
+                العودة للرئيسية
+              </Link>
             </div>
-          }
-        >
-          <GiftBuilder initialIsLoggedIn={Boolean(session)} editGiftId={sp.edit || null} />
-        </Suspense>
+          </div>
+        ) : (
+          <Suspense
+            fallback={
+              <div className="flex min-h-[60vh] items-center justify-center text-sm text-[var(--text-secondary)]">
+                جاري فتح استوديو التصميم…
+              </div>
+            }
+          >
+            <GiftBuilder
+              initialIsLoggedIn={Boolean(session)}
+              editGiftId={sp.edit || null}
+              siteSettings={settings}
+            />
+          </Suspense>
+        )}
       </main>
     </div>
   );

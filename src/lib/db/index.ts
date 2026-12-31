@@ -42,6 +42,7 @@ interface LocalDbShape {
   attempts: PasswordAttemptRecord[];
   reports: ReportRecord[];
   orders: OrderRecord[];
+  siteSettings?: unknown;
 }
 
 let pgClient: ReturnType<typeof postgres> | null = null;
@@ -966,8 +967,10 @@ export const dbRepo = {
   },
 
   async getAdminOverview(): Promise<{
+    totalUsers: number;
     totalGifts: number;
     activeGifts: number;
+    pendingPaymentGifts: number;
     suspendedGifts: number;
     totalViews: number;
     totalMediaBytes: number;
@@ -1005,8 +1008,10 @@ export const dbRepo = {
           };
         });
       return {
+        totalUsers: db.profiles.length,
         totalGifts: nonDeleted.length,
         activeGifts: nonDeleted.filter((g) => g.status === "active").length,
+        pendingPaymentGifts: nonDeleted.filter((g) => g.status === "pending_payment").length,
         suspendedGifts: nonDeleted.filter((g) => g.status === "suspended").length,
         totalViews: nonDeleted.reduce((sum, g) => sum + g.viewCount, 0),
         totalMediaBytes: db.media.reduce((sum, m) => sum + m.byteSize, 0),
@@ -1028,10 +1033,15 @@ export const dbRepo = {
     }
 
     const db = getPgDb();
+    const [userStats] = await db
+      .select({ totalUsers: sql<number>`count(*)::int` })
+      .from(schema.profiles);
+
     const [stats] = await db
       .select({
         totalGifts: sql<number>`count(*) filter (where status != 'deleted')::int`,
         activeGifts: sql<number>`count(*) filter (where status = 'active')::int`,
+        pendingPaymentGifts: sql<number>`count(*) filter (where status = 'pending_payment')::int`,
         suspendedGifts: sql<number>`count(*) filter (where status = 'suspended')::int`,
         totalViews: sql<number>`coalesce(sum(view_count) filter (where status != 'deleted'), 0)::int`,
       })
@@ -1082,8 +1092,10 @@ export const dbRepo = {
       .orderBy(desc(schema.gifts.createdAt));
 
     return {
+      totalUsers: userStats?.totalUsers ?? 0,
       totalGifts: stats?.totalGifts ?? 0,
       activeGifts: stats?.activeGifts ?? 0,
+      pendingPaymentGifts: stats?.pendingPaymentGifts ?? 0,
       suspendedGifts: stats?.suspendedGifts ?? 0,
       totalViews: stats?.totalViews ?? 0,
       totalMediaBytes: Number(mediaStats?.totalBytes ?? 0),
@@ -1121,6 +1133,68 @@ export const dbRepo = {
         createdAt: g.createdAt.toISOString(),
       })),
     };
+  },
+
+  async getSiteSettingsRaw(): Promise<unknown> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.siteSettings ?? null;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select({ config: schema.siteSettings.config })
+      .from(schema.siteSettings)
+      .where(eq(schema.siteSettings.id, "default"))
+      .limit(1);
+    return row?.config ?? null;
+  },
+
+  async saveSiteSettingsRaw(config: unknown, updatedBy: string): Promise<void> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      db.siteSettings = config;
+      await writeLocalDb(db);
+      return;
+    }
+    const db = getPgDb();
+    const now = new Date();
+    await db
+      .insert(schema.siteSettings)
+      .values({
+        id: "default",
+        config: config as Record<string, unknown>,
+        updatedBy,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: schema.siteSettings.id,
+        set: {
+          config: config as Record<string, unknown>,
+          updatedBy,
+          updatedAt: now,
+        },
+      });
+
+    // Also sync template metadata (isActive, nameAr, sortOrder) into public.templates for DB consistency
+    const cfg = config as {
+      templates?: {
+        overrides?: Record<string, { isActive?: boolean; nameAr?: string; sortOrder?: number }>;
+      };
+    };
+    const overrides = cfg?.templates?.overrides;
+    if (overrides && typeof overrides === "object") {
+      for (const [templateId, ov] of Object.entries(overrides)) {
+        if (!ov || typeof ov !== "object") continue;
+        await db
+          .update(schema.templates)
+          .set({
+            ...(typeof ov.isActive === "boolean" ? { isActive: ov.isActive } : {}),
+            ...(typeof ov.nameAr === "string" && ov.nameAr.trim() ? { nameAr: ov.nameAr.trim() } : {}),
+            ...(typeof ov.sortOrder === "number" ? { sortOrder: ov.sortOrder } : {}),
+          })
+          .where(eq(schema.templates.id, templateId));
+      }
+    }
   },
 
   async updateReportStatus(reportId: string, status: ReportStatus): Promise<void> {

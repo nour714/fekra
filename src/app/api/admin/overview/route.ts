@@ -58,7 +58,7 @@ export async function PATCH(request: Request) {
       const keys = await dbRepo.deleteGiftHard(giftId);
       await deleteMediaObjects(keys);
     } else if (action === "cleanup_abandoned") {
-      const cleanup = await runStorageCleanup(6);
+      const cleanup = await runStorageCleanup();
       return NextResponse.json({ ok: true, cleanup });
     } else if (action === "resolve_report" && reportId) {
       await dbRepo.updateReportStatus(reportId, "resolved");

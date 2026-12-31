@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { APP_CONFIG, isFreePromoActive, isGiftFreeForUser } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
 import {
   generatePublicToken,
@@ -9,27 +8,32 @@ import {
   safeExternalUrl,
   verifyTurnstileToken,
 } from "@/lib/security";
+import { isEffectiveFreePromoActive, isEffectiveGiftFreeForUser } from "@/lib/site-settings";
+import { getLiveSiteSettings } from "@/lib/site-settings-server";
 import { createGiftSchema } from "@/lib/validation";
 
 export async function GET() {
   try {
     const session = await requireSession();
-    const gifts = await dbRepo.listGiftsByUser(session.userId);
+    const [gifts, usedCount, settings] = await Promise.all([
+      dbRepo.listGiftsByUser(session.userId),
+      dbRepo.countUserUsedFreeGiftQuota(session.userId),
+      getLiveSiteSettings(),
+    ]);
     // Never expose secretWordHash to client
     const safeGifts = gifts.map(({ secretWordHash, ...rest }) => ({
       ...rest,
       hasSecretWord: Boolean(secretWordHash),
     }));
     const isAdmin = session.role === "admin";
-    const usedCount = await dbRepo.countUserUsedFreeGiftQuota(session.userId);
     return NextResponse.json({
       gifts: safeGifts,
       isAdmin,
       pricing: {
-        templatePriceEgp: APP_CONFIG.pricing.templatePriceEgp,
-        freePromoActive: isFreePromoActive(),
-        freePromoEndsAt: APP_CONFIG.pricing.freePromoEndsAt,
-        freePromoEligible: isAdmin || isGiftFreeForUser(usedCount),
+        templatePriceEgp: settings.pricing.templatePriceEgp,
+        freePromoActive: isEffectiveFreePromoActive(settings),
+        freePromoEndsAt: settings.pricing.freePromoEndsAt,
+        freePromoEligible: isAdmin || isEffectiveGiftFreeForUser(settings, usedCount),
       },
     });
   } catch (err) {
@@ -63,16 +67,24 @@ export async function POST(request: Request) {
     }
 
     const isAdmin = session.role === "admin";
+    const settings = await getLiveSiteSettings();
+    if (settings.content.maintenanceEnabled && !isAdmin) {
+      return NextResponse.json(
+        { error: settings.content.maintenanceMessage || "الموقع في وضع صيانة مؤقت حالياً." },
+        { status: 503 }
+      );
+    }
+
     const usedCount = await dbRepo.countUserUsedFreeGiftQuota(session.userId);
-    const qualifiesForFree = isAdmin || isGiftFreeForUser(usedCount);
+    const qualifiesForFree = isAdmin || isEffectiveGiftFreeForUser(settings, usedCount);
     const wantsActive = data.status === "active";
 
     if (wantsActive && !isAdmin) {
       const activeCount = await dbRepo.countActiveGiftsByUser(session.userId);
-      if (activeCount >= APP_CONFIG.quotas.maxActiveGiftsPerUser) {
+      if (activeCount >= settings.quotas.maxActiveGiftsPerUser) {
         return NextResponse.json(
           {
-            error: `وصلت للحد الأقصى للهدايا النشطة حالياً (${APP_CONFIG.quotas.maxActiveGiftsPerUser} هدايا). احذف هدية قديمة لإنشاء واحدة جديدة.`,
+            error: `وصلت للحد الأقصى للهدايا النشطة حالياً (${settings.quotas.maxActiveGiftsPerUser} هدايا). احذف هدية قديمة لإنشاء واحدة جديدة.`,
           },
           { status: 429 }
         );
@@ -140,13 +152,24 @@ export async function POST(request: Request) {
         publishedAt: new Date().toISOString(),
       });
     } else if (qualifiesForFree) {
-      // Atomically claim a permanent free-gift slot on the user's profile so deleting
-      // the gift later (or racing parallel requests) can never grant another free gift.
-      const created = await dbRepo.createGiftWithFreeQuota(
-        baseGiftInput,
-        APP_CONFIG.pricing.freePromoGiftsPerUser
-      );
-      gift = created.gift;
+      // If template price is 0 (everything free), activate directly without consuming promo quota
+      if (settings.pricing.templatePriceEgp <= 0) {
+        gift = await dbRepo.createGift({
+          ...baseGiftInput,
+          status: "active",
+          tier: "free",
+          currency: null,
+          publishedAt: new Date().toISOString(),
+        });
+      } else {
+        // Atomically claim a permanent free-gift slot on the user's profile so deleting
+        // the gift later (or racing parallel requests) can never grant another free gift.
+        const created = await dbRepo.createGiftWithFreeQuota(
+          baseGiftInput,
+          settings.pricing.freePromoGiftsPerUser
+        );
+        gift = created.gift;
+      }
     } else {
       gift = await dbRepo.createGift({
         ...baseGiftInput,
@@ -171,7 +194,7 @@ export async function POST(request: Request) {
       {
         gift: { ...safeGift, hasSecretWord: Boolean(_hidden) },
         requiresPayment,
-        amountEgp: requiresPayment ? APP_CONFIG.pricing.templatePriceEgp : 0,
+        amountEgp: requiresPayment ? settings.pricing.templatePriceEgp : 0,
         checkoutUrl: requiresPayment ? `/checkout/${gift.id}` : null,
       },
       { status: 201 }

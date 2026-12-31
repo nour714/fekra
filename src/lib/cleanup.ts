@@ -1,10 +1,12 @@
 import { dbRepo } from "./db";
+import { getLiveSiteSettings } from "./site-settings-server";
 import { deleteMediaObjects } from "./storage";
 
 export interface CleanupResult {
   deletedOrphans: number;
   deletedPendingGifts: number;
   deletedStorageFiles: number;
+  maxAgeHours: number;
 }
 
 /**
@@ -13,8 +15,10 @@ export interface CleanupResult {
  * 2. Abandoned `pending_payment` gifts older than `maxAgeHours` that have NO submitted payment order,
  *    along with all their attached media files in storage.
  */
-export async function runStorageCleanup(maxAgeHours = 6): Promise<CleanupResult> {
-  const cutoffIso = new Date(Date.now() - maxAgeHours * 3600_000).toISOString();
+export async function runStorageCleanup(maxAgeHours?: number): Promise<CleanupResult> {
+  const settings = maxAgeHours === undefined ? await getLiveSiteSettings() : null;
+  const effectiveHours = Math.max(1, maxAgeHours ?? settings?.quotas.abandonedPendingCleanupHours ?? 6);
+  const cutoffIso = new Date(Date.now() - effectiveHours * 3600_000).toISOString();
 
   const orphans = await dbRepo.listOrphanMediaOlderThan(cutoffIso);
   const abandonedGiftIds = await dbRepo.listAbandonedPendingGiftIdsOlderThan(cutoffIso);
@@ -40,5 +44,6 @@ export async function runStorageCleanup(maxAgeHours = 6): Promise<CleanupResult>
     deletedOrphans: orphans.length,
     deletedPendingGifts: abandonedGiftIds.length,
     deletedStorageFiles: uniqueKeys.length,
+    maxAgeHours: effectiveHours,
   };
 }
