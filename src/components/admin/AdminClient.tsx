@@ -46,6 +46,7 @@ export function AdminClient() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [cleanupNotice, setCleanupNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
@@ -85,7 +86,7 @@ export function AdminClient() {
     orderId?: string;
     adminNote?: string;
   }) => {
-    const key = payload.orderId || payload.giftId || payload.reportId || "";
+    const key = payload.orderId || payload.giftId || payload.reportId || payload.action;
     setBusyId(key);
     try {
       const res = await fetch("/api/admin/overview", {
@@ -93,7 +94,23 @@ export function AdminClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (res.ok) await load();
+      if (res.ok) {
+        if (payload.action === "cleanup_abandoned") {
+          const json = (await res.json().catch(() => ({}))) as {
+            cleanup?: {
+              deletedPendingGifts: number;
+              deletedOrphans: number;
+              deletedStorageFiles: number;
+            };
+          };
+          if (json.cleanup) {
+            setCleanupNotice(
+              `تم تنظيف ${json.cleanup.deletedPendingGifts} هدية غير مدفوعة مهجورة، و${json.cleanup.deletedOrphans} ملفاً يتيماً (${json.cleanup.deletedStorageFiles} ملفاً من التخزين).`
+            );
+          }
+        }
+        await load();
+      }
     } finally {
       setBusyId(null);
     }
@@ -265,12 +282,36 @@ export function AdminClient() {
 
       <section className="rounded-3xl border border-[var(--border-subtle)] bg-white p-6">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="font-display text-2xl font-bold">
-            جميع الهدايا ({filteredGifts.length}
-            {filteredGifts.length !== data.gifts.length ? ` من ${data.gifts.length}` : ""})
-          </h2>
+          <div>
+            <h2 className="font-display text-2xl font-bold">
+              جميع الهدايا ({filteredGifts.length}
+              {filteredGifts.length !== data.gifts.length ? ` من ${data.gifts.length}` : ""})
+            </h2>
+            {cleanupNotice ? (
+              <p className="mt-1 text-xs font-medium text-emerald-700">{cleanupNotice}</p>
+            ) : null}
+          </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <button
+              type="button"
+              disabled={busyId === "cleanup_abandoned"}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "سيتم حذف هدايا بانتظار الدفع (بدون إيصال) والملفات اليتيمة الأقدم من 6 ساعات نهائياً من قاعدة البيانات والتخزين. هل تريد المتابعة؟"
+                  )
+                ) {
+                  void runAction({ action: "cleanup_abandoned" });
+                }
+              }}
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>
+                {busyId === "cleanup_abandoned" ? "جاري التنظيف…" : "تنظيف المهجورة (+6 ساعات)"}
+              </span>
+            </button>
             <div className="relative">
               <Search
                 className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
@@ -337,19 +378,38 @@ export function AdminClient() {
                       })}
                     </td>
                     <td className="py-2.5">
-                      <button
-                        type="button"
-                        disabled={busyId === g.id}
-                        onClick={() =>
-                          runAction({
-                            action: g.status === "suspended" ? "restore_gift" : "suspend_gift",
-                            giftId: g.id,
-                          })
-                        }
-                        className="text-xs font-semibold text-[var(--accent-primary)] hover:underline disabled:opacity-50"
-                      >
-                        {g.status === "suspended" ? "إعادة تفعيل" : "إيقاف"}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          disabled={busyId === g.id}
+                          onClick={() =>
+                            runAction({
+                              action: g.status === "suspended" ? "restore_gift" : "suspend_gift",
+                              giftId: g.id,
+                            })
+                          }
+                          className="text-xs font-semibold text-[var(--accent-primary)] hover:underline disabled:opacity-50"
+                        >
+                          {g.status === "suspended" ? "إعادة تفعيل" : "إيقاف"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === g.id}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `حذف هدية "${g.senderName} → ${g.recipientName}" وجميع صورها وملفاتها نهائياً من التخزين؟`
+                              )
+                            ) {
+                              void runAction({ action: "delete_gift", giftId: g.id });
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>حذف</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

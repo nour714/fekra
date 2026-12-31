@@ -673,6 +673,58 @@ export const dbRepo = {
     return rows.map(mapMediaRow);
   },
 
+  async listAbandonedPendingGiftIdsOlderThan(cutoffIso: string): Promise<string[]> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const orderedGiftIds = new Set(db.orders.map((o) => o.giftId));
+      return db.gifts
+        .filter(
+          (g) =>
+            g.status === "pending_payment" &&
+            g.createdAt < cutoffIso &&
+            !orderedGiftIds.has(g.id)
+        )
+        .map((g) => g.id);
+    }
+    const db = getPgDb();
+    const rows = await db
+      .select({ id: schema.gifts.id })
+      .from(schema.gifts)
+      .where(
+        and(
+          eq(schema.gifts.status, "pending_payment"),
+          lt(schema.gifts.createdAt, new Date(cutoffIso)),
+          sql`NOT EXISTS (SELECT 1 FROM ${schema.orders} o WHERE o.gift_id = ${schema.gifts.id})`
+        )
+      );
+    return rows.map((r) => r.id);
+  },
+
+  async deleteGiftsHardByIds(ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    if (shouldUseLocalStore()) {
+      const idSet = new Set(ids);
+      const db = await readLocalDb();
+      const storageKeys = db.media
+        .filter((m) => m.giftId && idSet.has(m.giftId))
+        .map((m) => m.storageKey);
+      db.media = db.media.filter((m) => !m.giftId || !idSet.has(m.giftId));
+      db.attempts = db.attempts.filter((a) => !idSet.has(a.giftId));
+      db.reports = db.reports.filter((r) => !idSet.has(r.giftId));
+      db.orders = db.orders.filter((o) => !idSet.has(o.giftId));
+      db.gifts = db.gifts.filter((g) => !idSet.has(g.id));
+      await writeLocalDb(db);
+      return storageKeys;
+    }
+    const db = getPgDb();
+    const mediaRows = await db
+      .select({ storageKey: schema.giftMedia.storageKey })
+      .from(schema.giftMedia)
+      .where(inArray(schema.giftMedia.giftId, ids));
+    await db.delete(schema.gifts).where(inArray(schema.gifts.id, ids));
+    return mediaRows.map((m) => m.storageKey);
+  },
+
   async deleteMediaByIds(ids: string[]): Promise<void> {
     if (ids.length === 0) return;
     if (shouldUseLocalStore()) {

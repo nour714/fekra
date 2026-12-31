@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
+import { runStorageCleanup } from "@/lib/cleanup";
 import { dbRepo } from "@/lib/db";
 import { deleteMediaObjects } from "@/lib/storage";
 
@@ -9,6 +10,7 @@ const adminActionSchema = z.object({
     "suspend_gift",
     "restore_gift",
     "delete_gift",
+    "cleanup_abandoned",
     "resolve_report",
     "approve_order",
     "reject_order",
@@ -55,6 +57,9 @@ export async function PATCH(request: Request) {
     } else if (action === "delete_gift" && giftId) {
       const keys = await dbRepo.deleteGiftHard(giftId);
       await deleteMediaObjects(keys);
+    } else if (action === "cleanup_abandoned") {
+      const cleanup = await runStorageCleanup(6);
+      return NextResponse.json({ ok: true, cleanup });
     } else if (action === "resolve_report" && reportId) {
       await dbRepo.updateReportStatus(reportId, "resolved");
     } else if (action === "approve_order" && orderId) {

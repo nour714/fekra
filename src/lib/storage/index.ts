@@ -359,7 +359,12 @@ export async function deleteMediaObjects(keys: string[]): Promise<void> {
   if (hasSupabaseStorageConfig()) {
     try {
       const supabase = await createSupabaseStorageClient();
-      await supabase.storage.from(getSupabaseStorageBucket()).remove(safeKeys);
+      const bucket = getSupabaseStorageBucket();
+      const BATCH_SIZE = 100;
+      for (let i = 0; i < safeKeys.length; i += BATCH_SIZE) {
+        const chunk = safeKeys.slice(i, i + BATCH_SIZE);
+        await supabase.storage.from(bucket).remove(chunk);
+      }
     } catch {
       // Best-effort delete; do not fail user gift deletion on storage cleanup error
     }
