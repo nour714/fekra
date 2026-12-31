@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CheckCircle2,
   Eye,
   Lock,
   Music,
+  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
@@ -115,11 +118,21 @@ function toLocalDateTimeInput(iso: string | null | undefined): string {
 
 interface GiftBuilderProps {
   initialIsLoggedIn: boolean;
+  initialIsAdmin?: boolean;
+  initialFreePromoEligible?: boolean;
+  initialUsedFreeQuota?: number;
   editGiftId?: string | null;
   siteSettings?: SiteSettings;
 }
 
-export function GiftBuilder({ initialIsLoggedIn, editGiftId, siteSettings }: GiftBuilderProps) {
+export function GiftBuilder({
+  initialIsLoggedIn,
+  initialIsAdmin = false,
+  initialFreePromoEligible,
+  initialUsedFreeQuota = 0,
+  editGiftId,
+  siteSettings,
+}: GiftBuilderProps) {
   const cfg = siteSettings ?? getDefaultSiteSettings();
   const activeTemplates = useMemo(() => getEffectiveTemplates(cfg), [cfg]);
   const router = useRouter();
@@ -133,11 +146,14 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId, siteSettings }: Gif
   const [publishing, setPublishing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
-  const [isLoggedIn, setIsLoggedIn] = useState(initialIsLoggedIn);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [freePromoEligible, setFreePromoEligible] = useState<boolean>(() =>
-    cfg.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(cfg)
+  const [isLoggedIn] = useState(initialIsLoggedIn);
+  const [isAdmin] = useState(initialIsAdmin);
+  const [freePromoEligible] = useState<boolean>(() =>
+    typeof initialFreePromoEligible === "boolean"
+      ? initialFreePromoEligible
+      : cfg.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(cfg)
   );
+  const [paidGateAccepted, setPaidGateAccepted] = useState(false);
 
   // Restore saved local draft or fetch existing gift in edit mode
   useEffect(() => {
@@ -222,30 +238,12 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId, siteSettings }: Gif
     }
   }, [draft, hydrated, editGiftId]);
 
-  // Refresh session state & free promo eligibility
-  useEffect(() => {
-    fetch("/api/auth/session")
-      .then((r) => r.json())
-      .then(async (d: { session?: { role?: string } | null }) => {
-        const authed = Boolean(d.session);
-        setIsLoggedIn(authed);
-        setIsAdmin(d.session?.role === "admin");
-        if (authed) {
-          const gRes = await fetch("/api/gifts", { cache: "no-store" });
-          if (gRes.ok) {
-            const gData = (await gRes.json()) as {
-              isAdmin?: boolean;
-              pricing?: { freePromoEligible?: boolean };
-            };
-            if (typeof gData.isAdmin === "boolean") setIsAdmin(gData.isAdmin);
-            if (typeof gData.pricing?.freePromoEligible === "boolean") {
-              setFreePromoEligible(gData.pricing.freePromoEligible);
-            }
-          }
-        }
-      })
-      .catch(() => undefined);
-  }, []);
+  const requiresPaidGate =
+    !editGiftId &&
+    isLoggedIn &&
+    !isAdmin &&
+    !freePromoEligible &&
+    cfg.pricing.templatePriceEgp > 0;
 
   const update = <K extends keyof DraftState>(key: K, value: DraftState[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -445,6 +443,84 @@ export function GiftBuilder({ initialIsLoggedIn, editGiftId, siteSettings }: Gif
       setPublishing(false);
     }
   };
+
+  if (requiresPaidGate && !paidGateAccepted) {
+    const usedFreeGift = initialUsedFreeQuota > 0 && isEffectiveFreePromoActive(cfg);
+    return (
+      <div className="mx-auto flex min-h-[72dvh] max-w-xl items-center justify-center px-4 py-10 sm:px-6">
+        <section className="w-full overflow-hidden rounded-[2rem] border border-[var(--border-subtle)] bg-white shadow-xl shadow-[#18131a]/[0.06]">
+          <div className="bg-gradient-to-l from-[#240B14] via-[#3A1120] to-[#240B14] px-6 py-6 text-center text-[#FDF6F0] sm:px-8">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1 text-xs font-semibold text-[#F0CB84]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{usedFreeGift ? "استخدمت هديتك المجانية" : "هدية رقمية جديدة"}</span>
+            </span>
+            <h1 className="mt-3 font-display text-2xl font-bold leading-snug text-white sm:text-3xl">
+              تكلفة الهدية الجديدة {cfg.pricing.templatePriceEgp} {cfg.pricing.currencyAr}
+            </h1>
+            <p className="mt-1.5 text-xs text-white/80 sm:text-sm">
+              دفع لمرة واحدة عند النشر فقط — بدون اشتراكات أو مصاريف مخفية
+            </p>
+          </div>
+
+          <div className="space-y-5 p-6 sm:p-8">
+            <ul className="space-y-3 text-xs leading-relaxed text-[var(--text-primary)] sm:text-sm">
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong>التصميم والمعاينة الحية مجاناً:</strong> اختر القالب وخصّص رسالتك وصورك وشاهد شكل الهدية بالكامل قبل الدفع.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong>الدفع عبر إنستاباي أو فودافون كاش:</strong> بقيمة{" "}
+                  <strong>
+                    {cfg.pricing.templatePriceEgp} {cfg.pricing.currencyAr}
+                  </strong>{" "}
+                  بعد انتهائك من التصميم لتفعيل رابط الهدية ورمز QR.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <ShieldCheck
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  يمكنك أيضاً تعديل هديتك الحالية مجاناً في أي وقت من صفحة <strong>هداياي</strong>.
+                </span>
+              </li>
+            </ul>
+
+            <div className="flex flex-col gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setPaidGateAccepted(true)}
+                className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-6 text-sm font-bold text-white shadow-md transition-colors hover:bg-[var(--accent-primary-hover)]"
+              >
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  موافق، ابدأ تصميم هديتي ({cfg.pricing.templatePriceEgp} {cfg.pricing.currencyAr})
+                </span>
+              </button>
+
+              <Link
+                href="/dashboard"
+                className="inline-flex min-h-[46px] w-full items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-6 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)]"
+              >
+                العودة إلى هداياي
+              </Link>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 pb-28 sm:px-6 sm:py-8">

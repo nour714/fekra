@@ -6,6 +6,8 @@ import { getSession } from "@/lib/auth";
 import { GiftBuilder } from "@/components/builder/GiftBuilder";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { APP_CONFIG } from "@/lib/config";
+import { dbRepo } from "@/lib/db";
+import { isEffectiveFreePromoActive, isEffectiveGiftFreeForUser } from "@/lib/site-settings";
 import { getLiveSiteSettings } from "@/lib/site-settings-server";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +29,19 @@ export default async function CreateGiftPage({
     searchParams,
     getLiveSiteSettings(),
   ]);
-  const isMaintenanceBlocked = settings.content.maintenanceEnabled && session?.role !== "admin";
+  const isAdmin = session?.role === "admin";
+  const isMaintenanceBlocked = settings.content.maintenanceEnabled && !isAdmin;
+
+  let initialFreePromoEligible =
+    settings.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(settings);
+  let initialUsedFreeQuota = 0;
+
+  if (session && !isAdmin && !sp.edit) {
+    initialUsedFreeQuota = await dbRepo.countUserUsedFreeGiftQuota(session.userId);
+    initialFreePromoEligible =
+      settings.pricing.templatePriceEgp <= 0 ||
+      isEffectiveGiftFreeForUser(settings, initialUsedFreeQuota);
+  }
 
   return (
     <div className="min-h-[100dvh] bg-[var(--surface-canvas)]">
@@ -63,6 +77,9 @@ export default async function CreateGiftPage({
           >
             <GiftBuilder
               initialIsLoggedIn={Boolean(session)}
+              initialIsAdmin={isAdmin}
+              initialFreePromoEligible={initialFreePromoEligible}
+              initialUsedFreeQuota={initialUsedFreeQuota}
               editGiftId={sp.edit || null}
               siteSettings={settings}
             />
