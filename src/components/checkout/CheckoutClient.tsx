@@ -15,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
+import { uploadMediaFile } from "@/lib/client-upload";
 import type { OrderStatus, PaymentProviderType } from "@/lib/db/types";
 import { compressImageFile } from "@/lib/image-compress";
 import { getDefaultSiteSettings, type SiteSettings } from "@/lib/site-settings";
@@ -109,19 +110,14 @@ export function CheckoutClient({
         quality: 0.75,
         targetBytes: 220_000,
       });
-      const formData = new FormData();
-      formData.append("file", compressed.blob, compressed.filename);
-      formData.append("kind", "payment_receipt");
-      const res = await fetch("/api/media/upload", { method: "POST", body: formData });
-      const json = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        media?: { id: string; previewUrl: string };
-      };
-      if (!res.ok || !json.media) {
-        throw new Error(json.error || "فشل رفع إيصال التحويل");
-      }
-      setReceiptMediaId(json.media.id);
-      setReceiptPreviewUrl(json.media.previewUrl);
+      const media = await uploadMediaFile({
+        blob: compressed.blob,
+        filename: compressed.filename,
+        kind: "payment_receipt",
+        fallbackError: "فشل رفع إيصال التحويل",
+      });
+      setReceiptMediaId(media.id);
+      setReceiptPreviewUrl(media.previewUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "فشل رفع إيصال التحويل");
     } finally {

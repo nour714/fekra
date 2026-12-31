@@ -238,3 +238,75 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
 export function safeExternalUrl(raw: string | null | undefined): string | null {
   return normalizeExternalSongUrl(raw);
 }
+
+export interface UploadTicketPayload {
+  userId: string;
+  storageKey: string;
+  kind: "photo" | "voice_note" | "scratch_image" | "payment_receipt";
+  mimeType: string;
+  durationSec: number | null;
+  exp: number;
+}
+
+const UPLOAD_TICKET_TTL_SEC = 10 * 60; // 10 minutes
+
+export function createUploadTicket(
+  input: Omit<UploadTicketPayload, "exp">,
+  ttlSec: number = UPLOAD_TICKET_TTL_SEC
+): string {
+  const payload: UploadTicketPayload = {
+    ...input,
+    exp: Math.floor(Date.now() / 1000) + ttlSec,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(`upload_ticket:${encoded}`)
+    .digest("base64url");
+  return `${encoded}.${sig}`;
+}
+
+export function verifyUploadTicket(
+  token: string | undefined | null,
+  expectedUserId: string
+): UploadTicketPayload | null {
+  if (!token || typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(`upload_ticket:${encoded}`)
+    .digest("base64url");
+  if (!timingSafeStringEqual(sig, expectedSig)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf-8")
+    ) as Partial<UploadTicketPayload>;
+    if (
+      !parsed ||
+      parsed.userId !== expectedUserId ||
+      typeof parsed.storageKey !== "string" ||
+      !parsed.storageKey.startsWith(`uploads/${expectedUserId}/`) ||
+      typeof parsed.mimeType !== "string" ||
+      typeof parsed.exp !== "number" ||
+      parsed.exp < Math.floor(Date.now() / 1000) ||
+      !["photo", "voice_note", "scratch_image", "payment_receipt"].includes(String(parsed.kind))
+    ) {
+      return null;
+    }
+    return {
+      userId: parsed.userId,
+      storageKey: parsed.storageKey,
+      kind: parsed.kind as UploadTicketPayload["kind"],
+      mimeType: parsed.mimeType,
+      durationSec: typeof parsed.durationSec === "number" ? parsed.durationSec : null,
+      exp: parsed.exp,
+    };
+  } catch {
+    return null;
+  }
+}

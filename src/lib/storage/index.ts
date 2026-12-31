@@ -366,6 +366,103 @@ export async function resolveDirectMediaUrl(key: string): Promise<string | null>
   }
 }
 
+export interface DirectUploadTarget {
+  mode: "supabase_signed";
+  signedUrl: string;
+  cacheControl: string;
+}
+
+/**
+ * Generates a short-lived signed upload URL for direct browser -> Supabase Storage uploads
+ * so uploaded image/audio bytes bypass Vercel Serverless Functions completely (0 bytes FOT).
+ * Returns null when another backend (R2, local dev, Vercel Blob) is active so the caller falls back cleanly.
+ */
+export async function createDirectUploadTarget(key: string): Promise<DirectUploadTarget | null> {
+  if (hasR2Config() || !hasSupabaseStorageConfig()) {
+    return null;
+  }
+  const safeKey = assertSafeKey(key);
+  try {
+    const supabase = await createSupabaseStorageClient();
+    const { data, error } = await supabase.storage
+      .from(getSupabaseStorageBucket())
+      .createSignedUploadUrl(safeKey, { upsert: true });
+    if (error || !data?.signedUrl) {
+      return null;
+    }
+    return {
+      mode: "supabase_signed",
+      signedUrl: data.signedUrl,
+      cacheControl: "31536000",
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads only the first 16 bytes + total size of an uploaded Supabase Storage object
+ * so the server can enforce file size limits and magic-byte validation using ~16 bytes of transfer.
+ */
+export async function inspectUploadedMediaObject(
+  key: string
+): Promise<{ byteSize: number; headBytes: Uint8Array } | null> {
+  if (!hasSupabaseStorageConfig()) return null;
+  const safeKey = assertSafeKey(key);
+  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!.replace(/\/+$/, "");
+  const bucket = encodeURIComponent(getSupabaseStorageBucket());
+  const encodedKey = encodeStoragePath(safeKey);
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  const targetUrl = serviceRoleKey
+    ? `${baseUrl}/storage/v1/object/${bucket}/${encodedKey}`
+    : `${baseUrl}/storage/v1/object/public/${bucket}/${encodedKey}`;
+
+  const reqHeaders: Record<string, string> = { Range: "bytes=0-15" };
+  if (serviceRoleKey) {
+    reqHeaders.Authorization = `Bearer ${serviceRoleKey}`;
+    reqHeaders.apikey = serviceRoleKey;
+  }
+
+  const res = await fetch(targetUrl, {
+    method: "GET",
+    headers: reqHeaders,
+    cache: "no-store",
+    signal: AbortSignal.timeout(SUPABASE_FETCH_TIMEOUT_MS),
+  });
+
+  if (res.status === 404 || res.status === 400) {
+    await res.body?.cancel().catch(() => {});
+    return null;
+  }
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {});
+    throw new Error(`Supabase object inspection failed with HTTP ${res.status}`);
+  }
+
+  const buf = new Uint8Array(await res.arrayBuffer());
+  const headBytes = buf.subarray(0, 16);
+
+  let byteSize = buf.byteLength;
+  const contentRange = res.headers.get("content-range");
+  if (contentRange) {
+    const match = /\/(\d+)$/.exec(contentRange.trim());
+    if (match) {
+      const parsedTotal = Number(match[1]);
+      if (Number.isFinite(parsedTotal) && parsedTotal > 0) {
+        byteSize = parsedTotal;
+      }
+    }
+  } else {
+    const headerLen = Number(res.headers.get("content-length"));
+    if (Number.isFinite(headerLen) && headerLen > 0) {
+      byteSize = headerLen;
+    }
+  }
+
+  return { byteSize, headBytes };
+}
+
 export async function putMediaObject(params: PutMediaParams): Promise<void> {
   const key = assertSafeKey(params.key);
   if (hasR2Config()) {

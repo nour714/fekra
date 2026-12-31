@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Film, Loader2, Mic, Square, Trash2, Upload } from "lucide-react";
 import { extractAudioFromMediaFile } from "@/lib/audio-extract";
+import { uploadMediaFile } from "@/lib/client-upload";
 import { APP_CONFIG } from "@/lib/config";
 import { detectSupportedAudioMime } from "@/lib/image-compress";
 
@@ -50,22 +51,16 @@ export function VoiceRecorder({
     setStatusMsg("جاري رفع الصوت…");
     setError(null);
     try {
-      const formData = new FormData();
-      formData.append("file", blob, `voice.${ext}`);
-      formData.append("kind", "voice_note");
-      formData.append("durationSec", String(durationSec));
-      const res = await fetch("/api/media/upload", { method: "POST", body: formData });
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        media?: { id: string; previewUrl: string };
-      };
-      if (!res.ok || !data.media) {
-        setError(data.error || "فشل رفع الملف الصوتي");
-        return;
-      }
-      onUploaded(data.media.id, data.media.previewUrl, durationSec);
-    } catch {
-      setError("تعذّر رفع الملف الصوتي");
+      const media = await uploadMediaFile({
+        blob,
+        filename: `voice.${ext}`,
+        kind: "voice_note",
+        durationSec,
+        fallbackError: "فشل رفع الملف الصوتي",
+      });
+      onUploaded(media.id, media.previewUrl, durationSec);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذّر رفع الملف الصوتي");
     } finally {
       setUploading(false);
       setStatusMsg(null);

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
+import { uploadMediaFile } from "@/lib/client-upload";
 import { compressImageFile } from "@/lib/image-compress";
 
 export interface BuilderPhotoItem {
@@ -54,20 +55,15 @@ export function ImageUploader({
     try {
       for (const file of fileList.slice(0, remaining)) {
         const compressed = await compressImageFile(file);
-        const formData = new FormData();
-        formData.append("file", compressed.blob, compressed.filename);
-        formData.append("kind", "photo");
-        const res = await fetch("/api/media/upload", { method: "POST", body: formData });
-        const data = (await res.json().catch(() => ({}))) as {
-          error?: string;
-          media?: { id: string; previewUrl: string };
-        };
-        if (!res.ok || !data.media) {
-          throw new Error(data.error || "فشل رفع إحدى الصور");
-        }
+        const media = await uploadMediaFile({
+          blob: compressed.blob,
+          filename: compressed.filename,
+          kind: "photo",
+          fallbackError: "فشل رفع إحدى الصور",
+        });
         added.push({
-          mediaId: data.media.id,
-          previewUrl: data.media.previewUrl,
+          mediaId: media.id,
+          previewUrl: media.previewUrl,
           caption: "",
           revealChar: "",
         });
