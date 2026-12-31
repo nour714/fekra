@@ -5,7 +5,7 @@ import { dbRepo } from "@/lib/db";
 import { isTimeCapsuleLocked } from "@/lib/gift-view";
 import { removeMediaIdFromPayload } from "@/lib/media-cleanup";
 import { getUnlockCookieName, verifyUnlockCookieValue } from "@/lib/security";
-import { deleteMediaObjects, getMediaObject } from "@/lib/storage";
+import { deleteMediaObjects, getMediaObject, resolveDirectMediaUrl } from "@/lib/storage";
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
@@ -41,6 +41,23 @@ export async function GET(request: Request, ctx: RouteCtx) {
       if (!verifyUnlockCookieValue(cookieVal, gift.id, gift.secretWordHash)) {
         return NextResponse.json({ error: "مطلوب كلمة السر" }, { status: 403 });
       }
+    }
+  }
+
+  // Redirect non-receipt gift media directly to storage CDN after passing all access checks above.
+  // Keeps payment receipts strictly server-proxied and avoids burning Vercel Fast Origin Transfer.
+  if (media.kind !== "payment_receipt") {
+    const directUrl = await resolveDirectMediaUrl(media.storageKey);
+    if (directUrl) {
+      return new NextResponse(null, {
+        status: 302,
+        headers: {
+          Location: directUrl,
+          "Cache-Control": "private, max-age=3600",
+          "X-Robots-Tag": "noindex, nofollow, noarchive",
+          "Referrer-Policy": "no-referrer",
+        },
+      });
     }
   }
 

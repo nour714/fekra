@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Sparkles, LayoutGrid } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
@@ -10,7 +11,23 @@ interface SiteHeaderProps {
   userEmail?: string | null;
 }
 
-export function SiteHeader({ isLoggedIn = false }: SiteHeaderProps) {
+function hasClientSessionCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.cookie
+    .split(";")
+    .some((part) => part.trim().startsWith("sb-") && part.includes("-auth-token"));
+}
+
+export function SiteHeader({ isLoggedIn }: SiteHeaderProps) {
+  const [detectedLoggedIn, setDetectedLoggedIn] = useState(false);
+
+  useEffect(() => {
+    if (typeof isLoggedIn === "boolean") return;
+    setDetectedLoggedIn(hasClientSessionCookie());
+  }, [isLoggedIn]);
+
+  const loggedIn = typeof isLoggedIn === "boolean" ? isLoggedIn : detectedLoggedIn;
+
   return (
     <header className="pointer-events-none sticky top-0 z-40 px-3 pt-2.5 sm:px-6 sm:pt-3">
       <div className="pointer-events-auto mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 rounded-full border border-[var(--border-subtle)] bg-white/90 px-3 shadow-lg shadow-[#18131a]/[0.06] backdrop-blur-md sm:h-16 sm:gap-3 sm:px-5">
@@ -30,11 +47,11 @@ export function SiteHeader({ isLoggedIn = false }: SiteHeaderProps) {
             القوالب
           </Link>
           <Link
-            href={isLoggedIn ? "/dashboard" : "/auth"}
+            href={loggedIn ? "/dashboard" : "/auth"}
             className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)] sm:min-h-[40px] sm:px-3.5 sm:text-sm"
           >
             <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{isLoggedIn ? "هداياي" : "دخول"}</span>
+            <span>{loggedIn ? "هداياي" : "دخول"}</span>
           </Link>
           <Link
             href="/create"

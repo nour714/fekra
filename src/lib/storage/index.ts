@@ -324,6 +324,48 @@ export interface GetMediaResult {
   status: 200 | 206;
 }
 
+export function getSupabasePublicMediaUrl(key: string): string | null {
+  if (!hasSupabaseStorageConfig()) return null;
+  const safeKey = assertSafeKey(key);
+  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!.replace(/\/+$/, "");
+  const bucket = encodeURIComponent(getSupabaseStorageBucket());
+  const encodedKey = encodeStoragePath(safeKey);
+  return `${baseUrl}/storage/v1/object/public/${bucket}/${encodedKey}`;
+}
+
+/**
+ * Resolves a direct CDN URL for a media object so browsers download bytes directly
+ * from storage instead of proxying megabytes through Vercel Serverless Functions.
+ *
+ * Uses a zero-body HEAD probe for Supabase Storage so legacy objects (e.g. Vercel Blob)
+ * or private buckets fall back cleanly to the server proxy without breaking any image.
+ */
+export async function resolveDirectMediaUrl(key: string): Promise<string | null> {
+  if (hasR2Config()) {
+    const publicBase = process.env.R2_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "");
+    if (!publicBase) return null;
+    const safeKey = assertSafeKey(key);
+    return `${publicBase}/${encodeStoragePath(safeKey)}`;
+  }
+
+  const supabasePublicUrl = getSupabasePublicMediaUrl(key);
+  if (!supabasePublicUrl) return null;
+
+  try {
+    const headRes = await fetch(supabasePublicUrl, {
+      method: "HEAD",
+      cache: "no-store",
+      signal: AbortSignal.timeout(4_000),
+    });
+    if (headRes.ok) {
+      return supabasePublicUrl;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function putMediaObject(params: PutMediaParams): Promise<void> {
   const key = assertSafeKey(params.key);
   if (hasR2Config()) {

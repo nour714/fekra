@@ -1,4 +1,3 @@
-import { getSession } from "@/lib/auth";
 import { APP_CONFIG } from "@/lib/config";
 import { HOME_FAQS } from "@/lib/occasions-seo";
 import { getLiveSiteSettings } from "@/lib/site-settings-server";
@@ -8,10 +7,10 @@ import { SiteFooter } from "@/components/ui/SiteFooter";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { LandingClient } from "@/components/landing/LandingClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function HomePage() {
-  const [session, settings] = await Promise.all([getSession(), getLiveSiteSettings()]);
+  const settings = await getLiveSiteSettings();
 
   const websiteSchema = {
     "@context": "https://schema.org",
@@ -71,7 +70,7 @@ export default async function HomePage() {
         </div>
       ) : null}
       <PromoBanner settings={settings} />
-      <SiteHeader isLoggedIn={Boolean(session)} userEmail={session?.email} />
+      <SiteHeader />
       <div className="flex-1">
         <LandingClient settings={settings} />
       </div>
