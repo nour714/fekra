@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import { getTemplateById } from "@/lib/templates";
+import { ConfirmModal } from "../ui/ConfirmModal";
 import { QrModal } from "../ui/QrModal";
 
 export interface DashboardGiftItem {
@@ -53,6 +54,7 @@ export function DashboardClient({
   const [qrGift, setQrGift] = useState<DashboardGiftItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteGift, setConfirmDeleteGift] = useState<DashboardGiftItem | null>(null);
 
   const giftUrl = (g: DashboardGiftItem) => {
     const origin = typeof window !== "undefined" ? window.location.origin : APP_CONFIG.appUrl;
@@ -70,12 +72,6 @@ export function DashboardClient({
   };
 
   const handleDelete = async (g: DashboardGiftItem) => {
-    const confirmMsg = isAdmin
-      ? `هل أنت متأكد من حذف هدية «${g.recipientName}» نهائياً؟ سيتم حذف الصور والصوت أيضاً.`
-      : `هل أنت متأكد من حذف هدية «${g.recipientName}» نهائياً؟ سيتم حذف الصور والصوت أيضاً، ولن تسترد فرصة الهدية المجانية بعد الحذف.`;
-    if (!window.confirm(confirmMsg)) {
-      return;
-    }
     setDeletingId(g.id);
     try {
       const res = await fetch(`/api/gifts/${encodeURIComponent(g.id)}`, { method: "DELETE" });
@@ -87,6 +83,7 @@ export function DashboardClient({
       }
     } finally {
       setDeletingId(null);
+      setConfirmDeleteGift(null);
     }
   };
 
@@ -271,7 +268,7 @@ export function DashboardClient({
                     <button
                       type="button"
                       disabled={deletingId === g.id}
-                      onClick={() => handleDelete(g)}
+                      onClick={() => setConfirmDeleteGift(g)}
                       className="inline-flex items-center gap-1 font-semibold text-rose-700 hover:underline disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -291,6 +288,26 @@ export function DashboardClient({
         url={qrGift ? giftUrl(qrGift) : ""}
         title={qrGift ? `مشاركة هدية ${qrGift.recipientName}` : ""}
         recipientName={qrGift?.recipientName}
+      />
+
+      <ConfirmModal
+        open={Boolean(confirmDeleteGift)}
+        title="حذف الهدية نهائياً؟"
+        highlight={confirmDeleteGift ? `هدية إلى ${confirmDeleteGift.recipientName}` : undefined}
+        description={
+          isAdmin
+            ? "سيتم حذف الهدية وجميع الصور والتسجيلات الصوتية المرتبطة بها نهائياً ولا يمكن استرجاعها."
+            : "سيتم حذف الهدية وجميع الصور والتسجيلات الصوتية نهائياً، ولن تسترد فرصة الهدية المجانية بعد الحذف."
+        }
+        confirmLabel="نعم، احذف الهدية"
+        cancelLabel="إلغاء"
+        tone="danger"
+        loading={Boolean(confirmDeleteGift && deletingId === confirmDeleteGift.id)}
+        onClose={() => setConfirmDeleteGift(null)}
+        onConfirm={async () => {
+          if (!confirmDeleteGift) return;
+          await handleDelete(confirmDeleteGift);
+        }}
       />
     </main>
   );

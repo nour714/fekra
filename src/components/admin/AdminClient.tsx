@@ -37,6 +37,22 @@ import {
   AdminPricingQuotasTab,
   AdminTemplatesTab,
 } from "./AdminSettingsTabs";
+import { ConfirmModal, type ConfirmModalTone } from "@/components/ui/ConfirmModal";
+
+interface PendingConfirm {
+  title: string;
+  description: string;
+  highlight?: string;
+  confirmLabel: string;
+  tone?: ConfirmModalTone;
+  payload: {
+    action: string;
+    giftId?: string;
+    reportId?: string;
+    orderId?: string;
+    adminNote?: string;
+  };
+}
 
 interface AdminOverview {
   totalUsers: number;
@@ -101,6 +117,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [rejectingOrderId, setRejectingOrderId] = useState<string | null>(null);
   const [rejectNote, setRejectNote] = useState("الإيصال غير واضح أو المبلغ غير مطابق");
 
@@ -647,15 +664,17 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                     <button
                       type="button"
                       disabled={busyId === "cleanup_abandoned"}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            `سيتم حذف هدايا بانتظار الدفع (بدون إيصال أو المرفوض إيصالها) والملفات اليتيمة الأقدم من ${cleanupHours} ساعات نهائياً من قاعدة البيانات والتخزين. متابعة؟`
-                          )
-                        ) {
-                          void runAction({ action: "cleanup_abandoned" });
-                        }
-                      }}
+                      onClick={() =>
+                        setPendingConfirm({
+                          title: "تنظيف الهدايا المهجورة والملفات اليتيمة؟",
+                          highlight: `الأقدم من ${cleanupHours} ساعات بدون دفع أو بإيصال مرفوض`,
+                          description:
+                            "سيتم حذف هذه الهدايا وجميع صورها وملفاتها نهائياً من قاعدة البيانات والتخزين لتوفير المساحة. لا يمكن التراجع عن هذا الإجراء.",
+                          confirmLabel: "نعم، ابدأ التنظيف",
+                          tone: "warning",
+                          payload: { action: "cleanup_abandoned" },
+                        })
+                      }
                       className="flex min-h-[46px] w-full items-center justify-between rounded-2xl border border-rose-200 bg-rose-50/70 px-4 text-xs font-bold text-rose-900 hover:bg-rose-100 disabled:opacity-50"
                     >
                       <span className="flex items-center gap-2">
@@ -814,18 +833,20 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                           <button
                             type="button"
                             disabled={busyId === o.id}
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  `رفض الطلب الوهمي وحذف هدية "${o.senderName} ← ${o.recipientName}" مع جميع صورها وإيصالها نهائياً من قاعدة البيانات والتخزين؟`
-                                )
-                              ) {
-                                void runAction({
+                            onClick={() =>
+                              setPendingConfirm({
+                                title: "رفض الطلب وحذف الهدية نهائياً؟",
+                                highlight: `${o.senderName} ← ${o.recipientName}`,
+                                description:
+                                  "سيتم رفض هذا الطلب الوهمي وحذف الهدية مع جميع صورها وملفاتها وصورة الإيصال نهائياً من قاعدة البيانات والتخزين.",
+                                confirmLabel: "رفض وحذف نهائي",
+                                tone: "danger",
+                                payload: {
                                   action: "reject_and_delete_order",
                                   orderId: o.id,
-                                });
-                              }
-                            }}
+                                },
+                              })
+                            }
                             className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-rose-700 px-3.5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -874,11 +895,17 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              if (window.confirm("حذف الهدية المُبلّغ عنها وملفاتها نهائياً؟")) {
-                                void runAction({ action: "delete_gift", giftId: r.giftId });
-                              }
-                            }}
+                            onClick={() =>
+                              setPendingConfirm({
+                                title: "حذف الهدية المُبلّغ عنها نهائياً؟",
+                                highlight: `بلاغ: ${r.reason} — من ${r.senderName}`,
+                                description:
+                                  "سيتم حذف هذه الهدية وجميع صورها وملفاتها نهائياً من قاعدة البيانات والتخزين ولا يمكن استرجاعها.",
+                                confirmLabel: "نعم، احذف نهائياً",
+                                tone: "danger",
+                                payload: { action: "delete_gift", giftId: r.giftId },
+                              })
+                            }
                             className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -948,15 +975,17 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                     <button
                       type="button"
                       disabled={busyId === "cleanup_abandoned"}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            `سيتم حذف هدايا بانتظار الدفع (بدون إيصال أو المرفوض إيصالها) والملفات اليتيمة الأقدم من ${cleanupHours} ساعات نهائياً من التخزين. متابعة؟`
-                          )
-                        ) {
-                          void runAction({ action: "cleanup_abandoned" });
-                        }
-                      }}
+                      onClick={() =>
+                        setPendingConfirm({
+                          title: "تنظيف الهدايا المهجورة والملفات اليتيمة؟",
+                          highlight: `الأقدم من ${cleanupHours} ساعات بدون دفع أو بإيصال مرفوض`,
+                          description:
+                            "سيتم حذف هذه الهدايا وجميع صورها وملفاتها نهائياً من قاعدة البيانات والتخزين لتوفير المساحة. لا يمكن التراجع عن هذا الإجراء.",
+                          confirmLabel: "نعم، ابدأ التنظيف",
+                          tone: "warning",
+                          payload: { action: "cleanup_abandoned" },
+                        })
+                      }
                       className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50 sm:min-h-[40px]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1030,15 +1059,17 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                             <button
                               type="button"
                               disabled={busyId === g.id}
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    `حذف هدية "${g.senderName} ← ${g.recipientName}" وجميع صورها وملفاتها نهائياً من التخزين؟`
-                                  )
-                                ) {
-                                  void runAction({ action: "delete_gift", giftId: g.id });
-                                }
-                              }}
+                              onClick={() =>
+                                setPendingConfirm({
+                                  title: "حذف الهدية نهائياً؟",
+                                  highlight: `${g.senderName} ← ${g.recipientName}`,
+                                  description:
+                                    "سيتم حذف هذه الهدية وجميع صورها وملفاتها نهائياً من قاعدة البيانات والتخزين ولا يمكن استرجاعها.",
+                                  confirmLabel: "نعم، احذف نهائياً",
+                                  tone: "danger",
+                                  payload: { action: "delete_gift", giftId: g.id },
+                                })
+                              }
                               className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -1128,15 +1159,17 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                                   <button
                                     type="button"
                                     disabled={busyId === g.id}
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          `حذف هدية "${g.senderName} ← ${g.recipientName}" وجميع صورها وملفاتها نهائياً من التخزين؟`
-                                        )
-                                      ) {
-                                        void runAction({ action: "delete_gift", giftId: g.id });
-                                      }
-                                    }}
+                                    onClick={() =>
+                                      setPendingConfirm({
+                                        title: "حذف الهدية نهائياً؟",
+                                        highlight: `${g.senderName} ← ${g.recipientName}`,
+                                        description:
+                                          "سيتم حذف هذه الهدية وجميع صورها وملفاتها نهائياً من قاعدة البيانات والتخزين ولا يمكن استرجاعها.",
+                                        confirmLabel: "نعم، احذف نهائياً",
+                                        tone: "danger",
+                                        payload: { action: "delete_gift", giftId: g.id },
+                                      })
+                                    }
                                     className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
@@ -1233,6 +1266,28 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
           </div>
         </div>
       ) : null}
+      <ConfirmModal
+        open={Boolean(pendingConfirm)}
+        title={pendingConfirm?.title ?? ""}
+        description={pendingConfirm?.description ?? ""}
+        highlight={pendingConfirm?.highlight}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        tone={pendingConfirm?.tone ?? "danger"}
+        loading={Boolean(
+          pendingConfirm &&
+            busyId ===
+              (pendingConfirm.payload.orderId ||
+                pendingConfirm.payload.giftId ||
+                pendingConfirm.payload.reportId ||
+                pendingConfirm.payload.action)
+        )}
+        onClose={() => setPendingConfirm(null)}
+        onConfirm={async () => {
+          if (!pendingConfirm) return;
+          await runAction(pendingConfirm.payload);
+          setPendingConfirm(null);
+        }}
+      />
     </div>
   );
 }
