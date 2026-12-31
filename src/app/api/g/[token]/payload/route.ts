@@ -1,13 +1,22 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { isProductionRuntime } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
 import { buildRecipientGiftView, isTimeCapsuleLocked } from "@/lib/gift-view";
-import { getUnlockCookieName, verifyUnlockCookieValue } from "@/lib/security";
+import {
+  getClientIp,
+  getUnlockCookieName,
+  getViewedCookieName,
+  hashGiftViewer,
+  verifyUnlockCookieValue,
+} from "@/lib/security";
 
 type RouteCtx = { params: Promise<{ token: string }> };
 
-export async function GET(_request: Request, ctx: RouteCtx) {
+const VIEWED_COOKIE_MAX_AGE_SEC = 60 * 60 * 24 * 365; // 1 year
+
+export async function GET(request: Request, ctx: RouteCtx) {
   const { token } = await ctx.params;
   const gift = await dbRepo.getGiftByTokenOrSlug(token);
   if (!gift || gift.status === "deleted") {
@@ -28,8 +37,9 @@ export async function GET(_request: Request, ctx: RouteCtx) {
     );
   }
 
+  const cookieStore = await cookies();
+
   if (gift.secretWordHash) {
-    const cookieStore = await cookies();
     const cookieVal = cookieStore.get(getUnlockCookieName(gift.id))?.value;
     const valid = verifyUnlockCookieValue(cookieVal, gift.id, gift.secretWordHash);
     if (!valid) {
@@ -40,12 +50,22 @@ export async function GET(_request: Request, ctx: RouteCtx) {
     }
   }
 
-  if (!isOwner && gift.status === "active") {
-    await dbRepo.incrementGiftViews(gift.id).catch(() => undefined);
+  const viewedCookieName = getViewedCookieName(gift.id);
+  const alreadyViewedByCookie = cookieStore.get(viewedCookieName)?.value === "1";
+  let shouldSetViewedCookie = false;
+
+  if (!isOwner && gift.status === "active" && !alreadyViewedByCookie) {
+    const viewerHash = hashGiftViewer(gift.id, {
+      userId: session?.userId,
+      ip: getClientIp(request),
+      userAgent: request.headers.get("user-agent"),
+    });
+    await dbRepo.recordUniqueGiftView(gift.id, viewerHash).catch(() => false);
+    shouldSetViewedCookie = true;
   }
 
   const view = await buildRecipientGiftView(gift);
-  return NextResponse.json(
+  const res = NextResponse.json(
     { gift: view },
     {
       headers: {
@@ -54,4 +74,16 @@ export async function GET(_request: Request, ctx: RouteCtx) {
       },
     }
   );
+
+  if (shouldSetViewedCookie) {
+    res.cookies.set(viewedCookieName, "1", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: isProductionRuntime(),
+      path: "/",
+      maxAge: VIEWED_COOKIE_MAX_AGE_SEC,
+    });
+  }
+
+  return res;
 }

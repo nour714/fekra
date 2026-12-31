@@ -3,6 +3,7 @@ import { APP_CONFIG, isProductionRuntime } from "./config";
 import { normalizeExternalSongUrl } from "./external-media";
 
 const UNLOCK_COOKIE_PREFIX = "fekra_unlock_";
+const VIEWED_COOKIE_PREFIX = "fekra_viewed_";
 
 let devFallbackSessionSecret: string | null = null;
 let devFallbackIpSecret: string | null = null;
@@ -149,6 +150,23 @@ export function getClientIp(request: Request): string {
 
 export function getUnlockCookieName(giftId: string): string {
   return `${UNLOCK_COOKIE_PREFIX}${giftId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+}
+
+export function getViewedCookieName(giftId: string): string {
+  return `${VIEWED_COOKIE_PREFIX}${giftId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+}
+
+export function hashGiftViewer(
+  giftId: string,
+  opts: { userId?: string | null; ip: string; userAgent?: string | null }
+): string {
+  const ua = (opts.userAgent || "").trim().toLowerCase().slice(0, 140);
+  const identity = opts.userId ? `user:${opts.userId}` : `ip:${opts.ip || "unknown"}|ua:${ua}`;
+  return crypto
+    .createHmac("sha256", getIpHashSecret())
+    .update(`gift_view:${giftId}:${identity}`)
+    .digest("hex")
+    .slice(0, 32);
 }
 
 export function createUnlockCookieValue(giftId: string, secretHashVersion: string): string {

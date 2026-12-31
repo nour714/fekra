@@ -98,3 +98,10 @@ export const siteSettings = pgTable("site_settings", {
   updatedBy: uuid("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const giftViews = pgTable("gift_views", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  giftId: uuid("gift_id").notNull(),
+  viewerHash: text("viewer_hash").notNull(),
+  firstViewedAt: timestamp("first_viewed_at", { withTimezone: true }).notNull().defaultNow(),
+});

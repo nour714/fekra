@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { APP_CONFIG, isProductionRuntime } from "@/lib/config";
@@ -7,7 +8,9 @@ import {
   createUnlockCookieValue,
   getClientIp,
   getUnlockCookieName,
+  getViewedCookieName,
   hashClientIp,
+  hashGiftViewer,
   verifySecretWord,
 } from "@/lib/security";
 import { unlockSchema } from "@/lib/validation";
@@ -18,6 +21,8 @@ const NO_CACHE_HEADERS = {
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex, nofollow, noarchive",
 };
+
+const VIEWED_COOKIE_MAX_AGE_SEC = 60 * 60 * 24 * 365; // 1 year
 
 export async function POST(request: Request, ctx: RouteCtx) {
   try {
@@ -39,12 +44,33 @@ export async function POST(request: Request, ctx: RouteCtx) {
       );
     }
 
-    if (!gift.secretWordHash) {
-      if (!isOwner && gift.status === "active") {
-        await dbRepo.incrementGiftViews(gift.id).catch(() => undefined);
+    const cookieStore = await cookies();
+    const viewedCookieName = getViewedCookieName(gift.id);
+    const alreadyViewedByCookie = cookieStore.get(viewedCookieName)?.value === "1";
+
+    const recordViewIfNeeded = async (res: NextResponse) => {
+      if (!isOwner && gift.status === "active" && !alreadyViewedByCookie) {
+        const viewerHash = hashGiftViewer(gift.id, {
+          userId: session?.userId,
+          ip: getClientIp(request),
+          userAgent: request.headers.get("user-agent"),
+        });
+        await dbRepo.recordUniqueGiftView(gift.id, viewerHash).catch(() => false);
+        res.cookies.set(viewedCookieName, "1", {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: isProductionRuntime(),
+          path: "/",
+          maxAge: VIEWED_COOKIE_MAX_AGE_SEC,
+        });
       }
+    };
+
+    if (!gift.secretWordHash) {
       const view = await buildRecipientGiftView(gift);
-      return NextResponse.json({ ok: true, gift: view }, { headers: NO_CACHE_HEADERS });
+      const res = NextResponse.json({ ok: true, gift: view }, { headers: NO_CACHE_HEADERS });
+      await recordViewIfNeeded(res);
+      return res;
     }
 
     const rawBody = await request.json().catch(() => null);
@@ -89,13 +115,10 @@ export async function POST(request: Request, ctx: RouteCtx) {
 
     await dbRepo.clearPasswordAttempts(gift.id, ipHash);
 
-    if (!isOwner && gift.status === "active") {
-      await dbRepo.incrementGiftViews(gift.id).catch(() => undefined);
-    }
-
     const view = await buildRecipientGiftView(gift);
     const cookieVal = createUnlockCookieValue(gift.id, gift.secretWordHash);
     const res = NextResponse.json({ ok: true, gift: view }, { headers: NO_CACHE_HEADERS });
+    await recordViewIfNeeded(res);
     res.cookies.set(getUnlockCookieName(gift.id), cookieVal, {
       httpOnly: true,
       sameSite: "lax",

@@ -43,6 +43,7 @@ interface LocalDbShape {
   reports: ReportRecord[];
   orders: OrderRecord[];
   siteSettings?: unknown;
+  giftViews?: Array<{ giftId: string; viewerHash: string; firstViewedAt: string }>;
 }
 
 let pgClient: ReturnType<typeof postgres> | null = null;
@@ -507,6 +508,47 @@ export const dbRepo = {
       .update(schema.gifts)
       .set({ viewCount: sql`${schema.gifts.viewCount} + 1` })
       .where(eq(schema.gifts.id, id));
+  },
+
+  async recordUniqueGiftView(giftId: string, viewerHash: string): Promise<boolean> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      if (!db.giftViews) db.giftViews = [];
+      const already = db.giftViews.some(
+        (v) => v.giftId === giftId && v.viewerHash === viewerHash
+      );
+      if (already) return false;
+      db.giftViews.push({
+        giftId,
+        viewerHash,
+        firstViewedAt: new Date().toISOString(),
+      });
+      const g = db.gifts.find((item) => item.id === giftId);
+      if (g) {
+        g.viewCount += 1;
+      }
+      await writeLocalDb(db);
+      return true;
+    }
+
+    const db = getPgDb();
+    const inserted = await db
+      .insert(schema.giftViews)
+      .values({ giftId, viewerHash })
+      .onConflictDoNothing({
+        target: [schema.giftViews.giftId, schema.giftViews.viewerHash],
+      })
+      .returning({ id: schema.giftViews.id });
+
+    if (inserted.length === 0) {
+      return false;
+    }
+
+    await db
+      .update(schema.gifts)
+      .set({ viewCount: sql`${schema.gifts.viewCount} + 1` })
+      .where(eq(schema.gifts.id, giftId));
+    return true;
   },
 
   async deleteGiftHard(id: string): Promise<string[]> {
