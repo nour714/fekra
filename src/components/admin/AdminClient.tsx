@@ -214,6 +214,12 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
       } else if (payload.action === "reject_order") {
         setRejectingOrderId(null);
         showToast("ok", "تم رفض الإيصال وإرسال الملاحظة للمستخدم.");
+      } else if (payload.action === "reject_and_delete_order") {
+        setRejectingOrderId(null);
+        showToast(
+          "ok",
+          "تم رفض الطلب الوهمي وحذف الهدية وملفاتها نهائياً من قاعدة البيانات والتخزين."
+        );
       } else if (payload.action === "delete_gift") {
         showToast("ok", "تم حذف الهدية وملفاتها نهائياً من التخزين.");
       }
@@ -644,7 +650,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                       onClick={() => {
                         if (
                           window.confirm(
-                            `سيتم حذف هدايا بانتظار الدفع (بدون إيصال) والملفات اليتيمة الأقدم من ${cleanupHours} ساعات نهائياً من قاعدة البيانات والتخزين. متابعة؟`
+                            `سيتم حذف هدايا بانتظار الدفع (بدون إيصال أو المرفوض إيصالها) والملفات اليتيمة الأقدم من ${cleanupHours} ساعات نهائياً من قاعدة البيانات والتخزين. متابعة؟`
                           )
                         ) {
                           void runAction({ action: "cleanup_abandoned" });
@@ -800,10 +806,30 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                             type="button"
                             disabled={busyId === o.id}
                             onClick={() => setRejectingOrderId(o.id)}
-                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-4 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                           >
                             <XCircle className="h-4 w-4" />
-                            <span>رفض</span>
+                            <span>رفض (إعادة رفع)</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === o.id}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `رفض الطلب الوهمي وحذف هدية "${o.senderName} ← ${o.recipientName}" مع جميع صورها وإيصالها نهائياً من قاعدة البيانات والتخزين؟`
+                                )
+                              ) {
+                                void runAction({
+                                  action: "reject_and_delete_order",
+                                  orderId: o.id,
+                                });
+                              }
+                            }}
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-rose-700 px-3.5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            <span>رفض وحذف نهائي</span>
                           </button>
                         </div>
                       )}
@@ -925,7 +951,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                       onClick={() => {
                         if (
                           window.confirm(
-                            `سيتم حذف هدايا بانتظار الدفع (بدون إيصال) والملفات اليتيمة الأقدم من ${cleanupHours} ساعات نهائياً من التخزين. متابعة؟`
+                            `سيتم حذف هدايا بانتظار الدفع (بدون إيصال أو المرفوض إيصالها) والملفات اليتيمة الأقدم من ${cleanupHours} ساعات نهائياً من التخزين. متابعة؟`
                           )
                         ) {
                           void runAction({ action: "cleanup_abandoned" });

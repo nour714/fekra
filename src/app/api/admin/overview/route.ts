@@ -14,6 +14,7 @@ const adminActionSchema = z.object({
     "resolve_report",
     "approve_order",
     "reject_order",
+    "reject_and_delete_order",
   ]),
   giftId: z.string().uuid().optional(),
   reportId: z.string().uuid().optional(),
@@ -66,6 +67,20 @@ export async function PATCH(request: Request) {
       await dbRepo.reviewOrder(orderId, "approved", adminNote);
     } else if (action === "reject_order" && orderId) {
       await dbRepo.reviewOrder(orderId, "rejected", adminNote || "يرجى إعادة رفع إيصال تحويل واضح");
+    } else if (action === "reject_and_delete_order" && orderId) {
+      const order = await dbRepo.getOrderById(orderId);
+      if (!order) {
+        return NextResponse.json({ error: "الطلب غير موجود" }, { status: 404 });
+      }
+      const gift = await dbRepo.getGiftById(order.giftId);
+      if (order.status === "approved" || gift?.status === "active") {
+        return NextResponse.json(
+          { error: "تم تفعيل هذه الهدية بالفعل ولا يمكن حذفها من طلبات المراجعة" },
+          { status: 409 }
+        );
+      }
+      const keys = await dbRepo.deleteGiftHard(order.giftId);
+      await deleteMediaObjects(keys);
     } else {
       return NextResponse.json({ error: "معاملات ناقصة" }, { status: 400 });
     }

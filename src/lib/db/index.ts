@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import fs from "node:fs/promises";
@@ -571,33 +571,61 @@ export const dbRepo = {
           profile.freeGiftsUsed = Math.max(profile.freeGiftsUsed ?? 0, 1);
         }
       }
-      const storageKeys = db.media.filter((m) => m.giftId === id).map((m) => m.storageKey);
-      db.media = db.media.filter((m) => m.giftId !== id);
+      const receiptMediaIds = new Set(
+        db.orders.filter((o) => o.giftId === id).map((o) => o.receiptMediaId)
+      );
+      const storageKeys = Array.from(
+        new Set(
+          db.media
+            .filter((m) => m.giftId === id || receiptMediaIds.has(m.id))
+            .map((m) => m.storageKey)
+        )
+      );
+      db.media = db.media.filter((m) => m.giftId !== id && !receiptMediaIds.has(m.id));
       db.attempts = db.attempts.filter((a) => a.giftId !== id);
       db.reports = db.reports.filter((r) => r.giftId !== id);
       db.orders = db.orders.filter((o) => o.giftId !== id);
+      if (db.giftViews) {
+        db.giftViews = db.giftViews.filter((v) => v.giftId !== id);
+      }
       db.gifts = db.gifts.filter((g) => g.id !== id);
       await writeLocalDb(db);
       return storageKeys;
     }
     const db = getPgDb();
-    const [targetGift] = await db
-      .select({ userId: schema.gifts.userId, tier: schema.gifts.tier, status: schema.gifts.status })
-      .from(schema.gifts)
-      .where(eq(schema.gifts.id, id))
-      .limit(1);
-    const mediaRows = await db
-      .select({ storageKey: schema.giftMedia.storageKey })
-      .from(schema.giftMedia)
-      .where(eq(schema.giftMedia.giftId, id));
-    if (targetGift && targetGift.tier === "free" && targetGift.status !== "draft") {
-      await db
-        .update(schema.profiles)
-        .set({ freeGiftsUsed: sql`greatest(${schema.profiles.freeGiftsUsed}, 1)` })
-        .where(eq(schema.profiles.id, targetGift.userId));
-    }
-    await db.delete(schema.gifts).where(eq(schema.gifts.id, id));
-    return mediaRows.map((m) => m.storageKey);
+    return db.transaction(async (tx) => {
+      const [targetGift] = await tx
+        .select({ userId: schema.gifts.userId, tier: schema.gifts.tier, status: schema.gifts.status })
+        .from(schema.gifts)
+        .where(eq(schema.gifts.id, id))
+        .limit(1);
+      const orderRows = await tx
+        .select({ receiptMediaId: schema.orders.receiptMediaId })
+        .from(schema.orders)
+        .where(eq(schema.orders.giftId, id));
+      const receiptMediaIds = Array.from(new Set(orderRows.map((o) => o.receiptMediaId)));
+      const mediaRows = await tx
+        .select({ storageKey: schema.giftMedia.storageKey })
+        .from(schema.giftMedia)
+        .where(
+          receiptMediaIds.length > 0
+            ? or(eq(schema.giftMedia.giftId, id), inArray(schema.giftMedia.id, receiptMediaIds))
+            : eq(schema.giftMedia.giftId, id)
+        );
+      if (targetGift && targetGift.tier === "free" && targetGift.status !== "draft") {
+        await tx
+          .update(schema.profiles)
+          .set({ freeGiftsUsed: sql`greatest(${schema.profiles.freeGiftsUsed}, 1)` })
+          .where(eq(schema.profiles.id, targetGift.userId));
+      }
+      // Delete orders before gifts/gift_media to satisfy orders.receipt_media_id ON DELETE RESTRICT
+      await tx.delete(schema.orders).where(eq(schema.orders.giftId, id));
+      if (receiptMediaIds.length > 0) {
+        await tx.delete(schema.giftMedia).where(inArray(schema.giftMedia.id, receiptMediaIds));
+      }
+      await tx.delete(schema.gifts).where(eq(schema.gifts.id, id));
+      return Array.from(new Set(mediaRows.map((m) => m.storageKey)));
+    });
   },
 
   // Media operations
@@ -696,10 +724,15 @@ export const dbRepo = {
   },
 
   async listOrphanMediaOlderThan(cutoffIso: string): Promise<GiftMediaRecord[]> {
+    const cutoffMs = Date.parse(cutoffIso);
     if (shouldUseLocalStore()) {
       const db = await readLocalDb();
+      const referencedReceiptIds = new Set(db.orders.map((o) => o.receiptMediaId));
       return db.media.filter(
-        (m) => m.giftId === null && m.kind !== "payment_receipt" && m.createdAt < cutoffIso
+        (m) =>
+          m.giftId === null &&
+          !referencedReceiptIds.has(m.id) &&
+          Date.parse(m.createdAt) < cutoffMs
       );
     }
     const db = getPgDb();
@@ -709,35 +742,63 @@ export const dbRepo = {
       .where(
         and(
           isNull(schema.giftMedia.giftId),
-          ne(schema.giftMedia.kind, "payment_receipt"),
-          lt(schema.giftMedia.createdAt, new Date(cutoffIso))
+          lt(schema.giftMedia.createdAt, new Date(cutoffIso)),
+          sql`NOT EXISTS (SELECT 1 FROM ${schema.orders} o WHERE o.receipt_media_id = ${schema.giftMedia.id})`
         )
       );
     return rows.map(mapMediaRow);
   },
 
   async listAbandonedPendingGiftIdsOlderThan(cutoffIso: string): Promise<string[]> {
+    const cutoffMs = Date.parse(cutoffIso);
     if (shouldUseLocalStore()) {
       const db = await readLocalDb();
-      const orderedGiftIds = new Set(db.orders.map((o) => o.giftId));
+      const ordersByGift = new Map<string, OrderRecord[]>();
+      for (const o of db.orders) {
+        const list = ordersByGift.get(o.giftId) ?? [];
+        list.push(o);
+        ordersByGift.set(o.giftId, list);
+      }
       return db.gifts
-        .filter(
-          (g) =>
-            g.status === "pending_payment" &&
-            g.createdAt < cutoffIso &&
-            !orderedGiftIds.has(g.id)
-        )
+        .filter((g) => {
+          if (g.status !== "pending_payment") return false;
+          const giftOrders = ordersByGift.get(g.id) ?? [];
+          if (giftOrders.length === 0) {
+            return Date.parse(g.createdAt) < cutoffMs;
+          }
+          const hasPendingOrApproved = giftOrders.some(
+            (o) => o.status === "pending_review" || o.status === "approved"
+          );
+          if (hasPendingOrApproved) return false;
+          const hasRejected = giftOrders.some((o) => o.status === "rejected");
+          if (!hasRejected) return false;
+          const latestReviewMs = giftOrders.reduce((latest, o) => {
+            const ts = Date.parse(o.reviewedAt || o.createdAt);
+            return ts > latest ? ts : latest;
+          }, -Infinity);
+          return Number.isFinite(latestReviewMs) && latestReviewMs < cutoffMs;
+        })
         .map((g) => g.id);
     }
     const db = getPgDb();
+    const cutoffDate = new Date(cutoffIso);
     const rows = await db
       .select({ id: schema.gifts.id })
       .from(schema.gifts)
       .where(
         and(
           eq(schema.gifts.status, "pending_payment"),
-          lt(schema.gifts.createdAt, new Date(cutoffIso)),
-          sql`NOT EXISTS (SELECT 1 FROM ${schema.orders} o WHERE o.gift_id = ${schema.gifts.id})`
+          or(
+            and(
+              lt(schema.gifts.createdAt, cutoffDate),
+              sql`NOT EXISTS (SELECT 1 FROM ${schema.orders} o WHERE o.gift_id = ${schema.gifts.id})`
+            ),
+            and(
+              sql`EXISTS (SELECT 1 FROM ${schema.orders} o WHERE o.gift_id = ${schema.gifts.id} AND o.status = 'rejected')`,
+              sql`NOT EXISTS (SELECT 1 FROM ${schema.orders} o WHERE o.gift_id = ${schema.gifts.id} AND o.status IN ('pending_review', 'approved'))`,
+              sql`(SELECT MAX(COALESCE(o.reviewed_at, o.created_at)) FROM ${schema.orders} o WHERE o.gift_id = ${schema.gifts.id}) < ${cutoffDate}`
+            )
+          )
         )
       );
     return rows.map((r) => r.id);
@@ -748,24 +809,52 @@ export const dbRepo = {
     if (shouldUseLocalStore()) {
       const idSet = new Set(ids);
       const db = await readLocalDb();
-      const storageKeys = db.media
-        .filter((m) => m.giftId && idSet.has(m.giftId))
-        .map((m) => m.storageKey);
-      db.media = db.media.filter((m) => !m.giftId || !idSet.has(m.giftId));
+      const receiptMediaIds = new Set(
+        db.orders.filter((o) => idSet.has(o.giftId)).map((o) => o.receiptMediaId)
+      );
+      const storageKeys = Array.from(
+        new Set(
+          db.media
+            .filter((m) => (m.giftId && idSet.has(m.giftId)) || receiptMediaIds.has(m.id))
+            .map((m) => m.storageKey)
+        )
+      );
+      db.media = db.media.filter(
+        (m) => (!m.giftId || !idSet.has(m.giftId)) && !receiptMediaIds.has(m.id)
+      );
       db.attempts = db.attempts.filter((a) => !idSet.has(a.giftId));
       db.reports = db.reports.filter((r) => !idSet.has(r.giftId));
       db.orders = db.orders.filter((o) => !idSet.has(o.giftId));
+      if (db.giftViews) {
+        db.giftViews = db.giftViews.filter((v) => !idSet.has(v.giftId));
+      }
       db.gifts = db.gifts.filter((g) => !idSet.has(g.id));
       await writeLocalDb(db);
       return storageKeys;
     }
     const db = getPgDb();
-    const mediaRows = await db
-      .select({ storageKey: schema.giftMedia.storageKey })
-      .from(schema.giftMedia)
-      .where(inArray(schema.giftMedia.giftId, ids));
-    await db.delete(schema.gifts).where(inArray(schema.gifts.id, ids));
-    return mediaRows.map((m) => m.storageKey);
+    return db.transaction(async (tx) => {
+      const orderRows = await tx
+        .select({ receiptMediaId: schema.orders.receiptMediaId })
+        .from(schema.orders)
+        .where(inArray(schema.orders.giftId, ids));
+      const receiptMediaIds = Array.from(new Set(orderRows.map((o) => o.receiptMediaId)));
+      const mediaRows = await tx
+        .select({ storageKey: schema.giftMedia.storageKey })
+        .from(schema.giftMedia)
+        .where(
+          receiptMediaIds.length > 0
+            ? or(inArray(schema.giftMedia.giftId, ids), inArray(schema.giftMedia.id, receiptMediaIds))
+            : inArray(schema.giftMedia.giftId, ids)
+        );
+      // Delete orders before gifts/gift_media to satisfy orders.receipt_media_id ON DELETE RESTRICT
+      await tx.delete(schema.orders).where(inArray(schema.orders.giftId, ids));
+      if (receiptMediaIds.length > 0) {
+        await tx.delete(schema.giftMedia).where(inArray(schema.giftMedia.id, receiptMediaIds));
+      }
+      await tx.delete(schema.gifts).where(inArray(schema.gifts.id, ids));
+      return Array.from(new Set(mediaRows.map((m) => m.storageKey)));
+    });
   },
 
   async deleteMediaByIds(ids: string[]): Promise<void> {
@@ -920,6 +1009,33 @@ export const dbRepo = {
         status: "pending_review",
       })
       .returning();
+    return {
+      id: row.id,
+      userId: row.userId,
+      giftId: row.giftId,
+      amountEgp: row.amountEgp,
+      provider: row.provider as PaymentProviderType,
+      senderRef: row.senderRef,
+      receiptMediaId: row.receiptMediaId,
+      status: row.status as OrderStatus,
+      adminNote: row.adminNote,
+      reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+    };
+  },
+
+  async getOrderById(orderId: string): Promise<OrderRecord | null> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.orders.find((o) => o.id === orderId) ?? null;
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select()
+      .from(schema.orders)
+      .where(eq(schema.orders.id, orderId))
+      .limit(1);
+    if (!row) return null;
     return {
       id: row.id,
       userId: row.userId,

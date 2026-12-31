@@ -11,9 +11,10 @@ export interface CleanupResult {
 
 /**
  * Cleans up:
- * 1. Orphan media files (not attached to any gift, excluding payment receipts) older than `maxAgeHours`.
- * 2. Abandoned `pending_payment` gifts older than `maxAgeHours` that have NO submitted payment order,
- *    along with all their attached media files in storage.
+ * 1. Orphan media files (not attached to any gift and not referenced by any order) older than `maxAgeHours`.
+ * 2. Abandoned `pending_payment` gifts older than `maxAgeHours` that either have NO submitted payment order
+ *    or whose orders are all `rejected` with the latest rejection older than `maxAgeHours`,
+ *    along with all their attached media files (including receipt images) in storage.
  */
 export async function runStorageCleanup(maxAgeHours?: number): Promise<CleanupResult> {
   const settings = maxAgeHours === undefined ? await getLiveSiteSettings() : null;
