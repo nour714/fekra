@@ -633,6 +633,10 @@ export const dbRepo = {
     const now = new Date();
     if (shouldUseLocalStore()) {
       const db = await readLocalDb();
+      const existing = db.media.find(
+        (m) => m.storageKey === input.storageKey && m.ownerId === input.ownerId
+      );
+      if (existing) return existing;
       const rec: GiftMediaRecord = {
         ...input,
         id: generateUuid(),
@@ -643,7 +647,7 @@ export const dbRepo = {
       return rec;
     }
     const db = getPgDb();
-    const [row] = await db
+    const inserted = await db
       .insert(schema.giftMedia)
       .values({
         giftId: input.giftId,
@@ -657,8 +661,25 @@ export const dbRepo = {
         revealChar: input.revealChar,
         sortOrder: input.sortOrder,
       })
+      .onConflictDoNothing({ target: schema.giftMedia.storageKey })
       .returning();
-    return mapMediaRow(row);
+    if (inserted[0]) {
+      return mapMediaRow(inserted[0]);
+    }
+    const [existing] = await db
+      .select()
+      .from(schema.giftMedia)
+      .where(
+        and(
+          eq(schema.giftMedia.storageKey, input.storageKey),
+          eq(schema.giftMedia.ownerId, input.ownerId)
+        )
+      )
+      .limit(1);
+    if (!existing) {
+      throw new Error("Media storage key conflict");
+    }
+    return mapMediaRow(existing);
   },
 
   async getMediaById(id: string): Promise<GiftMediaRecord | null> {

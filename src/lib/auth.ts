@@ -62,13 +62,21 @@ export async function getSession(): Promise<AuthSession | null> {
   const cookieStore = await cookies();
 
   if (hasSupabaseConfig()) {
+    const allCookies = cookieStore.getAll();
+    const hasAuthCookie = allCookies.some(
+      (c) => c.name.startsWith("sb-") && c.name.includes("-auth-token")
+    );
+    if (!hasAuthCookie) {
+      return null;
+    }
+
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
       {
         cookies: {
           getAll() {
-            return cookieStore.getAll();
+            return allCookies;
           },
           setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {
             try {
@@ -83,15 +91,40 @@ export async function getSession(): Promise<AuthSession | null> {
       }
     );
 
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user || !data.user.email) return null;
-    const role: "user" | "admin" = isAdminEmail(data.user.email) ? "admin" : "user";
-    return {
-      userId: data.user.id,
-      email: data.user.email,
-      role,
-      mode: "supabase",
-    };
+    // Prefer local asymmetric JWT verification via getClaims() (cached JWKS, zero Auth DB queries)
+    try {
+      const claimsRes = await supabase.auth.getClaims();
+      const claims = claimsRes.data?.claims;
+      if (!claimsRes.error && claims && typeof claims.sub === "string") {
+        const email = typeof claims.email === "string" ? claims.email : "";
+        if (email) {
+          const role: "user" | "admin" = isAdminEmail(email) ? "admin" : "user";
+          return {
+            userId: claims.sub,
+            email,
+            role,
+            mode: "supabase",
+          };
+        }
+      }
+    } catch {
+      // Fall through to getUser() below
+    }
+
+    // Fallback to Auth server verification (e.g. legacy symmetric JWT or refresh needed)
+    try {
+      const { data, error } = await supabase.auth.getUser();
+      if (error || !data.user || !data.user.email) return null;
+      const role: "user" | "admin" = isAdminEmail(data.user.email) ? "admin" : "user";
+      return {
+        userId: data.user.id,
+        email: data.user.email,
+        role,
+        mode: "supabase",
+      };
+    } catch {
+      return null;
+    }
   }
 
   if (allowLocalDevAuth() && !isProductionRuntime()) {
