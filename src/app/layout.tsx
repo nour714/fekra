@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Amiri, Aref_Ruqaa, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { VercelAnalytics } from "@/components/VercelAnalytics";
 import { APP_CONFIG } from "@/lib/config";
 import "./globals.css";
 
@@ -109,6 +110,7 @@ export default function RootLayout({
           انتقل إلى المحتوى الرئيسي
         </a>
         {children}
+        <VercelAnalytics />
       </body>
     </html>
   );
