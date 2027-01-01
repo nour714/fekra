@@ -128,7 +128,7 @@ export const reportSchema = z.object({
 });
 
 export const createOrderSchema = z.object({
-  giftId: z.string().uuid("معرّف الهدية غير صالح"),
+  giftId: z.string().uuid("معرّف الهدية غير صالح").optional().nullable(),
   provider: z.enum(["vodafone_cash", "instapay"]),
   receiptMediaId: z.string().uuid("يرجى رفع صورة إيصال التحويل أولاً"),
   senderRef: z.string().trim().max(80).optional().default(""),

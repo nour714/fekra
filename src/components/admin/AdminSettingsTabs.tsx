@@ -131,7 +131,8 @@ export function AdminPricingQuotasTab({ settings, onChange }: SettingsTabProps) 
                 تفعيل عرض الهدايا المجانية
               </p>
               <p className="text-xs text-[var(--text-secondary)]">
-                عند الإيقاف تصبح كل الهدايا الجديدة مدفوعة بالسعر المحدد أعلاه.
+                عند الإيقاف تصبح كل الهدايا الجديدة بنظام الدفع أولاً (السعر ← تسجيل الدخول ← رفع
+                الإيصال ← تأكيد الإدارة ← التصميم).
               </p>
             </div>
             <input

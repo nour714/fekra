@@ -30,8 +30,8 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
     if (initialModeParam === "signin" || initialModeParam === "signup" || initialModeParam === "reset") {
       return initialModeParam;
     }
-    // New visitors redirected from /create usually need to create an account first
-    return safeNext.startsWith("/create") ? "signup" : "signin";
+    // New visitors redirected from /create or /checkout usually need to create an account first
+    return safeNext.startsWith("/create") || safeNext.startsWith("/checkout") ? "signup" : "signin";
   });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -204,6 +204,12 @@ export function AuthClient({ supabaseEnabled, devAuthEnabled }: AuthClientProps)
         <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
           {subtitleByMode[mode]}
         </p>
+
+        {safeNext.startsWith("/checkout") ? (
+          <div className="mt-4 rounded-2xl border border-[var(--accent-gold)]/50 bg-[#FDF8EC] px-3.5 py-2.5 text-xs font-medium leading-relaxed text-[#6B4A14]">
+            بعد تسجيل الدخول أو إنشاء حسابك ستنتقل مباشرةً إلى صفحة رفع إيصال التحويل.
+          </div>
+        ) : null}
 
         {supabaseEnabled ? (
           <div

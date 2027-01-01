@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSession } from "@/lib/auth";
-import { isGiftFreeForUser } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
+import { isEffectiveGiftFreeForUser } from "@/lib/site-settings";
+import { getLiveSiteSettings } from "@/lib/site-settings-server";
 import { DashboardClient } from "@/components/dashboard/DashboardClient";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 
@@ -19,12 +20,17 @@ export default async function DashboardPage() {
     redirect("/auth?next=/dashboard");
   }
 
-  const [rawGifts, usedFreeCount] = await Promise.all([
+  const [rawGifts, usedFreeCount, prepaidState, settings] = await Promise.all([
     dbRepo.listGiftsByUser(session.userId),
     dbRepo.countUserUsedFreeGiftQuota(session.userId),
+    dbRepo.getUserPrepaidOrderState(session.userId),
+    getLiveSiteSettings(),
   ]);
   const isAdmin = session.role === "admin";
-  const freePromoEligible = isAdmin || isGiftFreeForUser(usedFreeCount);
+  const freePromoEligible =
+    isAdmin ||
+    settings.pricing.templatePriceEgp <= 0 ||
+    isEffectiveGiftFreeForUser(settings, usedFreeCount);
   const gifts = rawGifts.map((g) => ({
     id: g.id,
     templateId: g.templateId,
@@ -47,6 +53,15 @@ export default async function DashboardPage() {
         userEmail={session.email}
         isAdmin={isAdmin}
         freePromoEligible={freePromoEligible}
+        siteSettings={settings}
+        prepaidStatus={{
+          approvedCreditsCount: prepaidState.approvedCreditsCount,
+          pendingAmountEgp: prepaidState.pendingOrder?.amountEgp ?? null,
+          rejectedNote: prepaidState.latestRejectedOrder
+            ? prepaidState.latestRejectedOrder.adminNote ||
+              "يرجى التأكد من وضوح صورة إيصال التحويل وإعادة الرفع."
+            : null,
+        }}
       />
     </div>
   );

@@ -46,6 +46,7 @@ export const APP_CONFIG = {
     "admin",
     "api",
     "auth",
+    "checkout",
     "create",
     "dashboard",
     "demo",

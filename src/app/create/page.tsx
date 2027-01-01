@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Wrench } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { GiftBuilder } from "@/components/builder/GiftBuilder";
+import { PrepaidGate } from "@/components/create/PrepaidGate";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { APP_CONFIG } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
@@ -13,7 +15,7 @@ import { getLiveSiteSettings } from "@/lib/site-settings-server";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "اصنع هديتك الرقمية التفاعلية مجاناً",
+  title: "اصنع هديتك الرقمية التفاعلية",
   description:
     "استوديو تصميم الهدايا الرقمية التفاعلية: اختر قالباً، أضف صورك ورسالتك الصوتية وكلمة السر بمعاينة حية، وانشر فوراً برابط خاص وQR Code.",
   alternates: { canonical: `${APP_CONFIG.appUrl}/create` },
@@ -22,7 +24,7 @@ export const metadata: Metadata = {
 export default async function CreateGiftPage({
   searchParams,
 }: {
-  searchParams: Promise<{ edit?: string }>;
+  searchParams: Promise<{ edit?: string; template?: string }>;
 }) {
   const [session, sp, settings] = await Promise.all([
     getSession(),
@@ -31,16 +33,53 @@ export default async function CreateGiftPage({
   ]);
   const isAdmin = session?.role === "admin";
   const isMaintenanceBlocked = settings.content.maintenanceEnabled && !isAdmin;
+  const editGiftId = sp.edit?.trim() || null;
+  const templateParam = sp.template?.trim() || null;
+  const checkoutPath = templateParam
+    ? `/checkout?template=${encodeURIComponent(templateParam)}`
+    : "/checkout";
+  const demoSlug = templateParam || settings.templates.defaultTemplateId || "crimson-seal";
 
   let initialFreePromoEligible =
     settings.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(settings);
   let initialUsedFreeQuota = 0;
+  let hasPaidCredit = false;
+  let showPrepaidGate = false;
+  let rejectedNote: string | null = null;
+  let quotaReached = false;
 
-  if (session && !isAdmin && !sp.edit) {
-    initialUsedFreeQuota = await dbRepo.countUserUsedFreeGiftQuota(session.userId);
-    initialFreePromoEligible =
-      settings.pricing.templatePriceEgp <= 0 ||
-      isEffectiveGiftFreeForUser(settings, initialUsedFreeQuota);
+  if (!isMaintenanceBlocked && !editGiftId && !isAdmin && settings.pricing.templatePriceEgp > 0) {
+    if (session) {
+      const [usedFreeQuota, prepaidState, activeGiftsCount] = await Promise.all([
+        dbRepo.countUserUsedFreeGiftQuota(session.userId),
+        dbRepo.getUserPrepaidOrderState(session.userId),
+        dbRepo.countActiveGiftsByUser(session.userId),
+      ]);
+      initialUsedFreeQuota = usedFreeQuota;
+      initialFreePromoEligible = isEffectiveGiftFreeForUser(settings, usedFreeQuota);
+      hasPaidCredit = prepaidState.approvedCreditsCount > 0;
+
+      if (!hasPaidCredit && !initialFreePromoEligible) {
+        // User has already uploaded a receipt and is waiting for admin confirmation -> lock builder
+        if (prepaidState.pendingOrder) {
+          redirect(checkoutPath);
+        }
+        // Otherwise show price & agreement gate before login/receipt upload
+        showPrepaidGate = true;
+        rejectedNote =
+          prepaidState.latestRejectedOrder?.adminNote ||
+          (prepaidState.latestRejectedOrder
+            ? "يرجى التأكد من وضوح صورة إيصال التحويل وإعادة الرفع."
+            : null);
+        quotaReached = activeGiftsCount >= settings.quotas.maxActiveGiftsPerUser;
+      }
+    } else {
+      // Guest visitor: when free promo is inactive/expired, show price & agreement first -> auth -> checkout
+      if (!isEffectiveFreePromoActive(settings)) {
+        showPrepaidGate = true;
+        initialFreePromoEligible = false;
+      }
+    }
   }
 
   return (
@@ -67,6 +106,20 @@ export default async function CreateGiftPage({
               </Link>
             </div>
           </div>
+        ) : showPrepaidGate ? (
+          <PrepaidGate
+            isLoggedIn={Boolean(session)}
+            siteSettings={settings}
+            nextHref={
+              session
+                ? checkoutPath
+                : `/auth?next=${encodeURIComponent(checkoutPath)}`
+            }
+            demoSlug={demoSlug}
+            usedFreeQuota={initialUsedFreeQuota}
+            rejectedNote={rejectedNote}
+            quotaReached={quotaReached}
+          />
         ) : (
           <Suspense
             fallback={
@@ -79,8 +132,8 @@ export default async function CreateGiftPage({
               initialIsLoggedIn={Boolean(session)}
               initialIsAdmin={isAdmin}
               initialFreePromoEligible={initialFreePromoEligible}
-              initialUsedFreeQuota={initialUsedFreeQuota}
-              editGiftId={sp.edit || null}
+              hasPaidCredit={hasPaidCredit}
+              editGiftId={editGiftId}
               siteSettings={settings}
             />
           </Suspense>

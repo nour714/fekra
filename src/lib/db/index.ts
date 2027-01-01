@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import fs from "node:fs/promises";
@@ -22,6 +22,7 @@ import type {
   PaymentProviderType,
   ReportRecord,
   ReportStatus,
+  UserPrepaidOrderState,
 } from "./types";
 
 function getLocalDbPath(): string {
@@ -136,6 +137,23 @@ function mapMediaRow(row: typeof schema.giftMedia.$inferSelect): GiftMediaRecord
     caption: row.caption,
     revealChar: row.revealChar,
     sortOrder: row.sortOrder,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function mapOrderRow(row: typeof schema.orders.$inferSelect): OrderRecord {
+  return {
+    id: row.id,
+    userId: row.userId,
+    giftId: row.giftId ?? null,
+    payerEmail: row.payerEmail ?? null,
+    amountEgp: row.amountEgp,
+    provider: row.provider as PaymentProviderType,
+    senderRef: row.senderRef,
+    receiptMediaId: row.receiptMediaId,
+    status: row.status as OrderStatus,
+    adminNote: row.adminNote,
+    reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -353,6 +371,186 @@ export const dbRepo = {
         })
         .returning();
       return { gift: mapGiftRow(row), usedFreeSlot };
+    });
+  },
+
+  async createGiftWithFreeQuotaStrict(
+    input: Omit<
+      GiftRecord,
+      "id" | "viewCount" | "createdAt" | "updatedAt" | "status" | "tier" | "currency" | "publishedAt"
+    >,
+    maxFree: number
+  ): Promise<GiftRecord | null> {
+    if (maxFree <= 0) return null;
+    const now = new Date();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const publishedOrPending = db.gifts.filter(
+        (g) => g.userId === input.userId && (g.status === "active" || g.status === "pending_payment")
+      ).length;
+      let profile = db.profiles.find((p) => p.id === input.userId);
+      if (!profile) {
+        profile = {
+          id: input.userId,
+          email: "",
+          role: "user",
+          displayName: "مستخدم",
+          freeGiftsUsed: 0,
+          createdAt: now.toISOString(),
+        };
+        db.profiles.push(profile);
+      }
+      const currentUsed = Math.max(profile.freeGiftsUsed ?? 0, publishedOrPending);
+      if (currentUsed >= maxFree) return null;
+      profile.freeGiftsUsed = currentUsed + 1;
+      const record: GiftRecord = {
+        ...input,
+        id: generateUuid(),
+        status: "active",
+        tier: "free",
+        currency: null,
+        publishedAt: now.toISOString(),
+        viewCount: 0,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      };
+      db.gifts.push(record);
+      await writeLocalDb(db);
+      return record;
+    }
+
+    const db = getPgDb();
+    return db.transaction(async (tx) => {
+      const claimedRows = await tx
+        .update(schema.profiles)
+        .set({ freeGiftsUsed: sql`${schema.profiles.freeGiftsUsed} + 1` })
+        .where(and(eq(schema.profiles.id, input.userId), lt(schema.profiles.freeGiftsUsed, maxFree)))
+        .returning({ freeGiftsUsed: schema.profiles.freeGiftsUsed });
+      if (claimedRows.length === 0) return null;
+      const [row] = await tx
+        .insert(schema.gifts)
+        .values({
+          userId: input.userId,
+          templateId: input.templateId,
+          publicToken: input.publicToken,
+          customSlug: input.customSlug,
+          status: "active",
+          tier: "free",
+          currency: null,
+          locale: input.locale,
+          senderGender: input.senderGender,
+          recipientGender: input.recipientGender,
+          senderName: input.senderName,
+          recipientName: input.recipientName,
+          publicPreviewTitle: input.publicPreviewTitle,
+          secretWordHash: input.secretWordHash,
+          secretWordHint: input.secretWordHint,
+          unlockAt: input.unlockAt ? new Date(input.unlockAt) : null,
+          payload: input.payload,
+          songRef: input.songRef,
+          expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+          publishedAt: now,
+        })
+        .returning();
+      return mapGiftRow(row);
+    });
+  },
+
+  async createGiftWithPrepaidOrder(
+    input: Omit<
+      GiftRecord,
+      "id" | "viewCount" | "createdAt" | "updatedAt" | "status" | "tier" | "currency" | "publishedAt"
+    >
+  ): Promise<{ gift: GiftRecord; orderId: string } | null> {
+    const now = new Date();
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const prepaidOrder = db.orders
+        .filter((o) => o.userId === input.userId && o.status === "approved" && o.giftId === null)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+      if (!prepaidOrder) return null;
+
+      const record: GiftRecord = {
+        ...input,
+        id: generateUuid(),
+        status: "active",
+        tier: "basic",
+        currency: "EGP",
+        publishedAt: now.toISOString(),
+        viewCount: 0,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      };
+      db.gifts.push(record);
+      prepaidOrder.giftId = record.id;
+      const receiptMedia = db.media.find((m) => m.id === prepaidOrder.receiptMediaId);
+      if (receiptMedia && receiptMedia.giftId === null) {
+        receiptMedia.giftId = record.id;
+      }
+      await writeLocalDb(db);
+      return { gift: record, orderId: prepaidOrder.id };
+    }
+
+    const db = getPgDb();
+    return db.transaction(async (tx) => {
+      const [lockedOrder] = await tx
+        .select({
+          id: schema.orders.id,
+          receiptMediaId: schema.orders.receiptMediaId,
+        })
+        .from(schema.orders)
+        .where(
+          and(
+            eq(schema.orders.userId, input.userId),
+            eq(schema.orders.status, "approved"),
+            isNull(schema.orders.giftId)
+          )
+        )
+        .orderBy(asc(schema.orders.createdAt))
+        .limit(1)
+        .for("update", { skipLocked: true });
+
+      if (!lockedOrder) {
+        return null;
+      }
+
+      const [row] = await tx
+        .insert(schema.gifts)
+        .values({
+          userId: input.userId,
+          templateId: input.templateId,
+          publicToken: input.publicToken,
+          customSlug: input.customSlug,
+          status: "active",
+          tier: "basic",
+          currency: "EGP",
+          locale: input.locale,
+          senderGender: input.senderGender,
+          recipientGender: input.recipientGender,
+          senderName: input.senderName,
+          recipientName: input.recipientName,
+          publicPreviewTitle: input.publicPreviewTitle,
+          secretWordHash: input.secretWordHash,
+          secretWordHint: input.secretWordHint,
+          unlockAt: input.unlockAt ? new Date(input.unlockAt) : null,
+          payload: input.payload,
+          songRef: input.songRef,
+          expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+          publishedAt: now,
+        })
+        .returning();
+
+      await tx
+        .update(schema.orders)
+        .set({ giftId: row.id })
+        .where(eq(schema.orders.id, lockedOrder.id));
+
+      await tx
+        .update(schema.giftMedia)
+        .set({ giftId: row.id })
+        .where(and(eq(schema.giftMedia.id, lockedOrder.receiptMediaId), isNull(schema.giftMedia.giftId)));
+
+      return { gift: mapGiftRow(row), orderId: lockedOrder.id };
     });
   },
 
@@ -776,6 +974,7 @@ export const dbRepo = {
       const db = await readLocalDb();
       const ordersByGift = new Map<string, OrderRecord[]>();
       for (const o of db.orders) {
+        if (!o.giftId) continue;
         const list = ordersByGift.get(o.giftId) ?? [];
         list.push(o);
         ordersByGift.set(o.giftId, list);
@@ -831,7 +1030,7 @@ export const dbRepo = {
       const idSet = new Set(ids);
       const db = await readLocalDb();
       const receiptMediaIds = new Set(
-        db.orders.filter((o) => idSet.has(o.giftId)).map((o) => o.receiptMediaId)
+        db.orders.filter((o) => o.giftId !== null && idSet.has(o.giftId)).map((o) => o.receiptMediaId)
       );
       const storageKeys = Array.from(
         new Set(
@@ -845,7 +1044,7 @@ export const dbRepo = {
       );
       db.attempts = db.attempts.filter((a) => !idSet.has(a.giftId));
       db.reports = db.reports.filter((r) => !idSet.has(r.giftId));
-      db.orders = db.orders.filter((o) => !idSet.has(o.giftId));
+      db.orders = db.orders.filter((o) => !o.giftId || !idSet.has(o.giftId));
       if (db.giftViews) {
         db.giftViews = db.giftViews.filter((v) => !idSet.has(v.giftId));
       }
@@ -1005,7 +1204,8 @@ export const dbRepo = {
 
   async createOrder(input: {
     userId: string;
-    giftId: string;
+    giftId: string | null;
+    payerEmail?: string | null;
     amountEgp: number;
     provider: PaymentProviderType;
     senderRef: string | null;
@@ -1017,7 +1217,8 @@ export const dbRepo = {
       const rec: OrderRecord = {
         id: generateUuid(),
         userId: input.userId,
-        giftId: input.giftId,
+        giftId: input.giftId ?? null,
+        payerEmail: input.payerEmail ?? null,
         amountEgp: input.amountEgp,
         provider: input.provider,
         senderRef: input.senderRef,
@@ -1036,7 +1237,8 @@ export const dbRepo = {
       .insert(schema.orders)
       .values({
         userId: input.userId,
-        giftId: input.giftId,
+        giftId: input.giftId ?? null,
+        payerEmail: input.payerEmail ?? null,
         amountEgp: input.amountEgp,
         provider: input.provider,
         senderRef: input.senderRef,
@@ -1044,19 +1246,128 @@ export const dbRepo = {
         status: "pending_review",
       })
       .returning();
+    return mapOrderRow(row);
+  },
+
+  async isReceiptMediaUsedInOrder(receiptMediaId: string): Promise<boolean> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.orders.some((o) => o.receiptMediaId === receiptMediaId);
+    }
+    const db = getPgDb();
+    const [row] = await db
+      .select({ id: schema.orders.id })
+      .from(schema.orders)
+      .where(eq(schema.orders.receiptMediaId, receiptMediaId))
+      .limit(1);
+    return Boolean(row);
+  },
+
+  async getUserPrepaidOrderState(userId: string): Promise<UserPrepaidOrderState> {
+    let prepaidOrders: OrderRecord[];
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      prepaidOrders = db.orders
+        .filter((o) => o.userId === userId && o.giftId === null)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    } else {
+      const db = getPgDb();
+      const rows = await db
+        .select()
+        .from(schema.orders)
+        .where(and(eq(schema.orders.userId, userId), isNull(schema.orders.giftId)))
+        .orderBy(desc(schema.orders.createdAt));
+      prepaidOrders = rows.map(mapOrderRow);
+    }
+
+    const approvedCreditsCount = prepaidOrders.filter((o) => o.status === "approved").length;
+    const pendingOrder = prepaidOrders.find((o) => o.status === "pending_review") ?? null;
+    const latest = prepaidOrders[0] ?? null;
+    const latestRejectedOrder =
+      !pendingOrder && approvedCreditsCount === 0 && latest?.status === "rejected"
+        ? latest
+        : null;
+
     return {
-      id: row.id,
-      userId: row.userId,
-      giftId: row.giftId,
-      amountEgp: row.amountEgp,
-      provider: row.provider as PaymentProviderType,
-      senderRef: row.senderRef,
-      receiptMediaId: row.receiptMediaId,
-      status: row.status as OrderStatus,
-      adminNote: row.adminNote,
-      reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
-      createdAt: row.createdAt.toISOString(),
+      approvedCreditsCount,
+      pendingOrder,
+      latestRejectedOrder,
     };
+  },
+
+  async deleteOrderHard(orderId: string): Promise<string[]> {
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      const order = db.orders.find((o) => o.id === orderId);
+      if (!order) return [];
+      const receiptMedia = db.media.find((m) => m.id === order.receiptMediaId);
+      db.orders = db.orders.filter((o) => o.id !== orderId);
+      if (receiptMedia && !db.orders.some((o) => o.receiptMediaId === receiptMedia.id)) {
+        db.media = db.media.filter((m) => m.id !== receiptMedia.id);
+      }
+      await writeLocalDb(db);
+      return receiptMedia ? [receiptMedia.storageKey] : [];
+    }
+
+    const db = getPgDb();
+    return db.transaction(async (tx) => {
+      const [order] = await tx
+        .select({ id: schema.orders.id, receiptMediaId: schema.orders.receiptMediaId })
+        .from(schema.orders)
+        .where(eq(schema.orders.id, orderId))
+        .limit(1);
+      if (!order) return [];
+
+      const [media] = await tx
+        .select({ id: schema.giftMedia.id, storageKey: schema.giftMedia.storageKey })
+        .from(schema.giftMedia)
+        .where(eq(schema.giftMedia.id, order.receiptMediaId))
+        .limit(1);
+
+      await tx.delete(schema.orders).where(eq(schema.orders.id, order.id));
+      if (media) {
+        await tx.delete(schema.giftMedia).where(eq(schema.giftMedia.id, media.id));
+        return [media.storageKey];
+      }
+      return [];
+    });
+  },
+
+  async listAbandonedRejectedPrepaidOrderIdsOlderThan(cutoffIso: string): Promise<string[]> {
+    const cutoffMs = Date.parse(cutoffIso);
+    if (shouldUseLocalStore()) {
+      const db = await readLocalDb();
+      return db.orders
+        .filter((o) => {
+          if (o.giftId !== null || o.status !== "rejected") return false;
+          const ts = Date.parse(o.reviewedAt || o.createdAt);
+          return Number.isFinite(ts) && ts < cutoffMs;
+        })
+        .map((o) => o.id);
+    }
+
+    const db = getPgDb();
+    const rows = await db
+      .select({ id: schema.orders.id })
+      .from(schema.orders)
+      .where(
+        and(
+          isNull(schema.orders.giftId),
+          eq(schema.orders.status, "rejected"),
+          sql`COALESCE(${schema.orders.reviewedAt}, ${schema.orders.createdAt}) < ${cutoffIso}::timestamptz`
+        )
+      );
+    return rows.map((r) => r.id);
+  },
+
+  async deleteOrdersHardByIds(ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const allKeys = new Set<string>();
+    for (const id of ids) {
+      const keys = await this.deleteOrderHard(id);
+      for (const k of keys) allKeys.add(k);
+    }
+    return Array.from(allKeys);
   },
 
   async getOrderById(orderId: string): Promise<OrderRecord | null> {
@@ -1070,20 +1381,7 @@ export const dbRepo = {
       .from(schema.orders)
       .where(eq(schema.orders.id, orderId))
       .limit(1);
-    if (!row) return null;
-    return {
-      id: row.id,
-      userId: row.userId,
-      giftId: row.giftId,
-      amountEgp: row.amountEgp,
-      provider: row.provider as PaymentProviderType,
-      senderRef: row.senderRef,
-      receiptMediaId: row.receiptMediaId,
-      status: row.status as OrderStatus,
-      adminNote: row.adminNote,
-      reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
-      createdAt: row.createdAt.toISOString(),
-    };
+    return row ? mapOrderRow(row) : null;
   },
 
   async getLatestOrderByGiftId(giftId: string): Promise<OrderRecord | null> {
@@ -1101,20 +1399,7 @@ export const dbRepo = {
       .where(eq(schema.orders.giftId, giftId))
       .orderBy(desc(schema.orders.createdAt))
       .limit(1);
-    if (!row) return null;
-    return {
-      id: row.id,
-      userId: row.userId,
-      giftId: row.giftId,
-      amountEgp: row.amountEgp,
-      provider: row.provider as PaymentProviderType,
-      senderRef: row.senderRef,
-      receiptMediaId: row.receiptMediaId,
-      status: row.status as OrderStatus,
-      adminNote: row.adminNote,
-      reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
-      createdAt: row.createdAt.toISOString(),
-    };
+    return row ? mapOrderRow(row) : null;
   },
 
   async reviewOrder(orderId: string, decision: "approved" | "rejected", adminNote?: string): Promise<void> {
@@ -1126,7 +1411,7 @@ export const dbRepo = {
       order.status = decision;
       order.adminNote = adminNote || null;
       order.reviewedAt = now.toISOString();
-      if (decision === "approved") {
+      if (decision === "approved" && order.giftId) {
         const gift = db.gifts.find((g) => g.id === order.giftId);
         if (gift) {
           gift.status = "active";
@@ -1147,7 +1432,7 @@ export const dbRepo = {
       })
       .where(eq(schema.orders.id, orderId))
       .returning();
-    if (orderRow && decision === "approved") {
+    if (orderRow && decision === "approved" && orderRow.giftId) {
       await db
         .update(schema.gifts)
         .set({
@@ -1168,7 +1453,14 @@ export const dbRepo = {
     totalViews: number;
     totalMediaBytes: number;
     pendingOrders: Array<
-      OrderRecord & { giftToken: string; senderName: string; recipientName: string; receiptUrl: string }
+      OrderRecord & {
+        isPrepaid: boolean;
+        buyerDisplayName: string | null;
+        giftToken: string;
+        senderName: string;
+        recipientName: string;
+        receiptUrl: string;
+      }
     >;
     openReports: Array<ReportRecord & { giftToken: string; senderName: string }>;
     gifts: Array<Pick<GiftRecord, "id" | "publicToken" | "templateId" | "status" | "senderName" | "recipientName" | "viewCount" | "createdAt">>;
@@ -1180,9 +1472,13 @@ export const dbRepo = {
         .filter((o) => o.status === "pending_review")
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map((o) => {
-          const g = db.gifts.find((item) => item.id === o.giftId);
+          const g = o.giftId ? db.gifts.find((item) => item.id === o.giftId) : undefined;
+          const p = db.profiles.find((item) => item.id === o.userId);
           return {
             ...o,
+            payerEmail: o.payerEmail ?? p?.email ?? null,
+            isPrepaid: o.giftId === null,
+            buyerDisplayName: p?.displayName ?? null,
             giftToken: g?.publicToken || "",
             senderName: g?.senderName || "",
             recipientName: g?.recipientName || "",
@@ -1250,9 +1546,11 @@ export const dbRepo = {
         giftToken: schema.gifts.publicToken,
         senderName: schema.gifts.senderName,
         recipientName: schema.gifts.recipientName,
+        buyerDisplayName: schema.profiles.displayName,
       })
       .from(schema.orders)
-      .innerJoin(schema.gifts, eq(schema.orders.giftId, schema.gifts.id))
+      .leftJoin(schema.gifts, eq(schema.orders.giftId, schema.gifts.id))
+      .leftJoin(schema.profiles, eq(schema.orders.userId, schema.profiles.id))
       .where(eq(schema.orders.status, "pending_review"))
       .orderBy(desc(schema.orders.createdAt))
       .limit(50);
@@ -1293,20 +1591,12 @@ export const dbRepo = {
       totalViews: stats?.totalViews ?? 0,
       totalMediaBytes: Number(mediaStats?.totalBytes ?? 0),
       pendingOrders: orderRows.map((o) => ({
-        id: o.order.id,
-        userId: o.order.userId,
-        giftId: o.order.giftId,
-        amountEgp: o.order.amountEgp,
-        provider: o.order.provider as PaymentProviderType,
-        senderRef: o.order.senderRef,
-        receiptMediaId: o.order.receiptMediaId,
-        status: o.order.status as OrderStatus,
-        adminNote: o.order.adminNote,
-        reviewedAt: o.order.reviewedAt ? o.order.reviewedAt.toISOString() : null,
-        createdAt: o.order.createdAt.toISOString(),
-        giftToken: o.giftToken,
-        senderName: o.senderName,
-        recipientName: o.recipientName,
+        ...mapOrderRow(o.order),
+        isPrepaid: o.order.giftId === null,
+        buyerDisplayName: o.buyerDisplayName ?? null,
+        giftToken: o.giftToken || "",
+        senderName: o.senderName || "",
+        recipientName: o.recipientName || "",
         receiptUrl: `/api/media/${o.order.receiptMediaId}`,
       })),
       openReports: reportRows.map((r) => ({

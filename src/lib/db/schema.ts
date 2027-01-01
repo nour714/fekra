@@ -81,7 +81,8 @@ export const reports = pgTable("reports", {
 export const orders = pgTable("orders", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull(),
-  giftId: uuid("gift_id").notNull(),
+  giftId: uuid("gift_id"),
+  payerEmail: text("payer_email"),
   amountEgp: integer("amount_egp").notNull().default(50),
   provider: text("provider").notNull(),
   senderRef: text("sender_ref"),

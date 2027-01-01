@@ -1,17 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
-  CheckCircle2,
   Eye,
   Lock,
   Music,
-  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
@@ -120,7 +117,7 @@ interface GiftBuilderProps {
   initialIsLoggedIn: boolean;
   initialIsAdmin?: boolean;
   initialFreePromoEligible?: boolean;
-  initialUsedFreeQuota?: number;
+  hasPaidCredit?: boolean;
   editGiftId?: string | null;
   siteSettings?: SiteSettings;
 }
@@ -129,7 +126,7 @@ export function GiftBuilder({
   initialIsLoggedIn,
   initialIsAdmin = false,
   initialFreePromoEligible,
-  initialUsedFreeQuota = 0,
+  hasPaidCredit = false,
   editGiftId,
   siteSettings,
 }: GiftBuilderProps) {
@@ -152,7 +149,6 @@ export function GiftBuilder({
     typeof initialFreePromoEligible === "boolean"
       ? initialFreePromoEligible
       : cfg.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(cfg);
-  const [paidGateAccepted, setPaidGateAccepted] = useState(false);
 
   // Restore saved local draft or fetch existing gift in edit mode
   useEffect(() => {
@@ -236,13 +232,6 @@ export function GiftBuilder({
       // ignore quota error
     }
   }, [draft, hydrated, editGiftId]);
-
-  const requiresPaidGate =
-    !editGiftId &&
-    isLoggedIn &&
-    !isAdmin &&
-    !freePromoEligible &&
-    cfg.pricing.templatePriceEgp > 0;
 
   const update = <K extends keyof DraftState>(key: K, value: DraftState[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -420,6 +409,10 @@ export function GiftBuilder({
           goToAuth();
           return;
         }
+        if (res.status === 402 && data.checkoutUrl) {
+          router.push(data.checkoutUrl);
+          return;
+        }
         setErrorMsg(data.error || "تعذّر نشر الهدية، راجع الحقول وحاول مجدداً.");
         return;
       }
@@ -443,84 +436,6 @@ export function GiftBuilder({
     }
   };
 
-  if (requiresPaidGate && !paidGateAccepted) {
-    const usedFreeGift = initialUsedFreeQuota > 0 && isEffectiveFreePromoActive(cfg);
-    return (
-      <div className="mx-auto flex min-h-[72dvh] max-w-xl items-center justify-center px-4 py-10 sm:px-6">
-        <section className="w-full overflow-hidden rounded-[2rem] border border-[var(--border-subtle)] bg-white shadow-xl shadow-[#18131a]/[0.06]">
-          <div className="bg-gradient-to-l from-[#240B14] via-[#3A1120] to-[#240B14] px-6 py-6 text-center text-[#FDF6F0] sm:px-8">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1 text-xs font-semibold text-[#F0CB84]">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{usedFreeGift ? "استخدمت هديتك المجانية" : "هدية رقمية جديدة"}</span>
-            </span>
-            <h1 className="mt-3 font-display text-2xl font-bold leading-snug text-white sm:text-3xl">
-              تكلفة الهدية الجديدة {cfg.pricing.templatePriceEgp} {cfg.pricing.currencyAr}
-            </h1>
-            <p className="mt-1.5 text-xs text-white/80 sm:text-sm">
-              دفع لمرة واحدة عند النشر فقط — بدون اشتراكات أو مصاريف مخفية
-            </p>
-          </div>
-
-          <div className="space-y-5 p-6 sm:p-8">
-            <ul className="space-y-3 text-xs leading-relaxed text-[var(--text-primary)] sm:text-sm">
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
-                  aria-hidden="true"
-                />
-                <span>
-                  <strong>التصميم والمعاينة الحية مجاناً:</strong> اختر القالب وخصّص رسالتك وصورك وشاهد شكل الهدية بالكامل قبل الدفع.
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
-                  aria-hidden="true"
-                />
-                <span>
-                  <strong>الدفع عبر إنستاباي أو فودافون كاش:</strong> بقيمة{" "}
-                  <strong>
-                    {cfg.pricing.templatePriceEgp} {cfg.pricing.currencyAr}
-                  </strong>{" "}
-                  بعد انتهائك من التصميم لتفعيل رابط الهدية ورمز QR.
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <ShieldCheck
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]"
-                  aria-hidden="true"
-                />
-                <span>
-                  يمكنك أيضاً تعديل هديتك الحالية مجاناً في أي وقت من صفحة <strong>هداياي</strong>.
-                </span>
-              </li>
-            </ul>
-
-            <div className="flex flex-col gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setPaidGateAccepted(true)}
-                className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-6 text-sm font-bold text-white shadow-md transition-colors hover:bg-[var(--accent-primary-hover)]"
-              >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  موافق، ابدأ تصميم هديتي ({cfg.pricing.templatePriceEgp} {cfg.pricing.currencyAr})
-                </span>
-              </button>
-
-              <Link
-                href="/dashboard"
-                className="inline-flex min-h-[46px] w-full items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-6 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)]"
-              >
-                العودة إلى هداياي
-              </Link>
-            </div>
-          </div>
-        </section>
-      </div>
-    );
-  }
-
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 pb-28 sm:px-6 sm:py-8">
       {/* Top Progress Stepper */}
@@ -534,9 +449,11 @@ export function GiftBuilder({
               ? "يمكنك تعديل القالب والرسالة والصور والموسيقى — اسم المرسل والمستلم مقفولان بعد الإنشاء."
               : isAdmin
                 ? "حساب الأدمن: إنشاء ونشر مفتوح بلا حد أقصى وبدون دفع."
-                : freePromoEligible
-                  ? `أول هدية مجانية لفترة محدودة (بدل ${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr}) — وتُحفظ مسودتك تلقائياً.`
-                  : `سعر القالب ${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr} (فودافون كاش أو انستا باي) — المعاينة الحية مجانية.`}
+                : hasPaidCredit
+                  ? "تم تأكيد تحويلك بنجاح — صمّم هديتك وانشرها مباشرةً الآن ✨"
+                  : freePromoEligible
+                    ? `أول هدية مجانية لفترة محدودة (بدل ${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr}) — وتُحفظ مسودتك تلقائياً.`
+                    : `سعر القالب ${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr} (فودافون كاش أو انستا باي).`}
           </p>
         </div>
 
@@ -1087,9 +1004,11 @@ export function GiftBuilder({
                       ? "حفظ التعديلات"
                       : isAdmin
                         ? "انشر الهدية مباشرة (أدمن)"
-                        : freePromoEligible
-                          ? `انشر هديتك مجاناً (بدل ${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr})`
-                          : `متابعة للدفع (${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr})`}
+                        : hasPaidCredit
+                          ? "انشر هديتك الآن"
+                          : freePromoEligible
+                            ? `انشر هديتك مجاناً (بدل ${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr})`
+                            : `متابعة للدفع (${cfg.pricing.templatePriceEgp} ${cfg.pricing.currencyAr})`}
                 </span>
               </button>
             )}

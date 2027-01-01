@@ -75,9 +75,28 @@ export async function POST(request: Request) {
       );
     }
 
-    const usedCount = await dbRepo.countUserUsedFreeGiftQuota(session.userId);
+    const [usedCount, prepaidState] = await Promise.all([
+      dbRepo.countUserUsedFreeGiftQuota(session.userId),
+      dbRepo.getUserPrepaidOrderState(session.userId),
+    ]);
     const qualifiesForFree = isAdmin || isEffectiveGiftFreeForUser(settings, usedCount);
+    const hasPaidCredit = prepaidState.approvedCreditsCount > 0;
     const wantsActive = data.status === "active";
+
+    // Strict pay-first gate: unpaid users without free eligibility cannot create gifts (not even drafts)
+    if (!isAdmin && !hasPaidCredit && !qualifiesForFree) {
+      return NextResponse.json(
+        {
+          error: prepaidState.pendingOrder
+            ? "إيصال التحويل قيد المراجعة حالياً — لا يمكن إنشاء الهدية قبل تأكيد الإدارة."
+            : "يجب إتمام التحويل وتأكيد الإدارة أولاً قبل إنشاء الهدية.",
+          requiresPayment: true,
+          amountEgp: settings.pricing.templatePriceEgp,
+          checkoutUrl: "/checkout",
+        },
+        { status: 402 }
+      );
+    }
 
     if (wantsActive && !isAdmin) {
       const activeCount = await dbRepo.countActiveGiftsByUser(session.userId);
@@ -135,25 +154,39 @@ export async function POST(request: Request) {
     };
 
     let gift;
-    if (!wantsActive) {
+    if (isAdmin) {
       gift = await dbRepo.createGift({
         ...baseGiftInput,
-        status: "draft",
+        status: wantsActive ? "active" : "draft",
         tier: "free",
         currency: null,
-        publishedAt: null,
+        publishedAt: wantsActive ? new Date().toISOString() : null,
       });
-    } else if (isAdmin) {
-      gift = await dbRepo.createGift({
-        ...baseGiftInput,
-        status: "active",
-        tier: "free",
-        currency: null,
-        publishedAt: new Date().toISOString(),
-      });
+    } else if (hasPaidCredit) {
+      // Atomically claim the oldest approved prepaid order and activate the gift immediately
+      const created = await dbRepo.createGiftWithPrepaidOrder(baseGiftInput);
+      if (!created) {
+        return NextResponse.json(
+          {
+            error: "لم يعد لديك رصيد مدفوع متاح — يرجى إتمام التحويل أولاً.",
+            requiresPayment: true,
+            amountEgp: settings.pricing.templatePriceEgp,
+            checkoutUrl: "/checkout",
+          },
+          { status: 402 }
+        );
+      }
+      gift = created.gift;
     } else if (qualifiesForFree) {
-      // If template price is 0 (everything free), activate directly without consuming promo quota
-      if (settings.pricing.templatePriceEgp <= 0) {
+      if (!wantsActive) {
+        gift = await dbRepo.createGift({
+          ...baseGiftInput,
+          status: "draft",
+          tier: "free",
+          currency: null,
+          publishedAt: null,
+        });
+      } else if (settings.pricing.templatePriceEgp <= 0) {
         gift = await dbRepo.createGift({
           ...baseGiftInput,
           status: "active",
@@ -162,22 +195,34 @@ export async function POST(request: Request) {
           publishedAt: new Date().toISOString(),
         });
       } else {
-        // Atomically claim a permanent free-gift slot on the user's profile so deleting
-        // the gift later (or racing parallel requests) can never grant another free gift.
-        const created = await dbRepo.createGiftWithFreeQuota(
+        // Atomically claim a permanent free-gift slot; reject with 402 if exhausted by a parallel race
+        const created = await dbRepo.createGiftWithFreeQuotaStrict(
           baseGiftInput,
           settings.pricing.freePromoGiftsPerUser
         );
-        gift = created.gift;
+        if (!created) {
+          return NextResponse.json(
+            {
+              error: "تم استهلاك هديتك المجانية — يرجى إتمام التحويل أولاً لإنشاء هدية جديدة.",
+              requiresPayment: true,
+              amountEgp: settings.pricing.templatePriceEgp,
+              checkoutUrl: "/checkout",
+            },
+            { status: 402 }
+          );
+        }
+        gift = created;
       }
     } else {
-      gift = await dbRepo.createGift({
-        ...baseGiftInput,
-        status: "pending_payment",
-        tier: "basic",
-        currency: "EGP",
-        publishedAt: null,
-      });
+      return NextResponse.json(
+        {
+          error: "يجب إتمام التحويل وتأكيد الإدارة أولاً قبل إنشاء الهدية.",
+          requiresPayment: true,
+          amountEgp: settings.pricing.templatePriceEgp,
+          checkoutUrl: "/checkout",
+        },
+        { status: 402 }
+      );
     }
 
     const requiresPayment = gift.status === "pending_payment";

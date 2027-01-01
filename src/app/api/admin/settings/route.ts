@@ -41,6 +41,8 @@ export async function PUT(request: Request) {
     const saved = await saveLiveSiteSettings(parsed.data, session.userId);
     revalidatePath("/");
     revalidatePath("/create");
+    revalidatePath("/checkout");
+    revalidatePath("/dashboard");
     return NextResponse.json({ ok: true, settings: saved });
   } catch (err) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {

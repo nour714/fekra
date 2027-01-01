@@ -62,7 +62,8 @@ export interface ReportRecord {
 export interface OrderRecord {
   id: string;
   userId: string;
-  giftId: string;
+  giftId: string | null;
+  payerEmail: string | null;
   amountEgp: number;
   provider: PaymentProviderType;
   senderRef: string | null;
@@ -71,6 +72,12 @@ export interface OrderRecord {
   adminNote: string | null;
   reviewedAt: string | null;
   createdAt: string;
+}
+
+export interface UserPrepaidOrderState {
+  approvedCreditsCount: number;
+  pendingOrder: OrderRecord | null;
+  latestRejectedOrder: OrderRecord | null;
 }
 
 export interface PasswordAttemptRecord {

@@ -78,15 +78,26 @@ export async function PATCH(request: Request) {
       if (!order) {
         return NextResponse.json({ error: "الطلب غير موجود" }, { status: 404 });
       }
-      const gift = await dbRepo.getGiftById(order.giftId);
-      if (order.status === "approved" || gift?.status === "active") {
-        return NextResponse.json(
-          { error: "تم تفعيل هذه الهدية بالفعل ولا يمكن حذفها من طلبات المراجعة" },
-          { status: 409 }
-        );
+      if (order.giftId) {
+        const gift = await dbRepo.getGiftById(order.giftId);
+        if (order.status === "approved" || gift?.status === "active") {
+          return NextResponse.json(
+            { error: "تم تفعيل هذه الهدية بالفعل ولا يمكن حذفها من طلبات المراجعة" },
+            { status: 409 }
+          );
+        }
+        const keys = await dbRepo.deleteGiftHard(order.giftId);
+        await deleteMediaObjects(keys);
+      } else {
+        if (order.status === "approved") {
+          return NextResponse.json(
+            { error: "تم تأكيد هذا التحويل بالفعل ولا يمكن حذفه من طلبات المراجعة" },
+            { status: 409 }
+          );
+        }
+        const keys = await dbRepo.deleteOrderHard(order.id);
+        await deleteMediaObjects(keys);
       }
-      const keys = await dbRepo.deleteGiftHard(order.giftId);
-      await deleteMediaObjects(keys);
     } else {
       return NextResponse.json({ error: "معاملات ناقصة" }, { status: 400 });
     }

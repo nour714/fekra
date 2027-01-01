@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  CheckCircle2,
+  Clock,
   Copy,
   Edit3,
   ExternalLink,
@@ -14,9 +16,12 @@ import {
   Plus,
   QrCode,
   Shield,
+  Sparkles,
   Trash2,
+  XCircle,
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
+import { getDefaultSiteSettings, type SiteSettings } from "@/lib/site-settings";
 import { getTemplateById } from "@/lib/templates";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { QrModal } from "../ui/QrModal";
@@ -40,6 +45,12 @@ interface DashboardClientProps {
   userEmail: string;
   isAdmin: boolean;
   freePromoEligible: boolean;
+  siteSettings?: SiteSettings;
+  prepaidStatus?: {
+    approvedCreditsCount: number;
+    pendingAmountEgp: number | null;
+    rejectedNote: string | null;
+  };
 }
 
 export function DashboardClient({
@@ -47,7 +58,13 @@ export function DashboardClient({
   userEmail,
   isAdmin,
   freePromoEligible,
+  siteSettings,
+  prepaidStatus,
 }: DashboardClientProps) {
+  const cfg = siteSettings ?? getDefaultSiteSettings();
+  const priceEgp = cfg.pricing.templatePriceEgp;
+  const currencyAr = cfg.pricing.currencyAr;
+  const maxActiveGifts = cfg.quotas.maxActiveGiftsPerUser;
   const router = useRouter();
   const [gifts, setGifts] = useState<DashboardGiftItem[]>(initialGifts);
   const [canUseFreePromo, setCanUseFreePromo] = useState(freePromoEligible);
@@ -104,7 +121,7 @@ export function DashboardClient({
             <span dir="ltr">{userEmail}</span> ·{" "}
             {isAdmin
               ? `${gifts.length} هدية · صلاحية أدمن (بدون قيود)`
-              : `${gifts.length}/${APP_CONFIG.quotas.maxActiveGiftsPerUser} هدايا`}
+              : `${gifts.length}/${maxActiveGifts} هدايا`}
           </p>
         </div>
 
@@ -143,6 +160,67 @@ export function DashboardClient({
         </div>
       </div>
 
+      {prepaidStatus && prepaidStatus.approvedCreditsCount > 0 ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-emerald-200 bg-emerald-50/70 p-5">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-bold text-emerald-950">
+                تم تأكيد تحويلك بنجاح! 🎉
+              </p>
+              <p className="mt-0.5 text-xs text-emerald-900">
+                {prepaidStatus.approvedCreditsCount === 1
+                  ? "لديك رصيد جاهز لتصميم ونشر هديتك الآن."
+                  : `لديك رصيد جاهز لتصميم ${prepaidStatus.approvedCreditsCount} هدايا الآن.`}
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/create"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-emerald-700 px-5 text-xs font-bold text-white hover:bg-emerald-800"
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <span>ابدأ تصميم هديتك الآن</span>
+          </Link>
+        </div>
+      ) : prepaidStatus?.pendingAmountEgp !== null && prepaidStatus?.pendingAmountEgp !== undefined ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-amber-200 bg-amber-50/75 p-5">
+          <div className="flex items-start gap-3">
+            <Clock className="mt-0.5 h-6 w-6 shrink-0 text-amber-800" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-bold text-amber-950">
+                إيصال التحويل ({prepaidStatus.pendingAmountEgp} {currencyAr}) قيد المراجعة
+              </p>
+              <p className="mt-0.5 text-xs text-amber-900">
+                بمجرد تأكيد الإدارة للتحويل سيُفتح لك استوديو تصميم الهدية تلقائياً.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/checkout"
+            className="inline-flex min-h-[42px] items-center rounded-full bg-amber-800 px-5 text-xs font-bold text-white hover:bg-amber-900"
+          >
+            متابعة حالة التأكيد
+          </Link>
+        </div>
+      ) : prepaidStatus?.rejectedNote ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-200 bg-rose-50/75 p-5">
+          <div className="flex items-start gap-3">
+            <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-rose-700" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-bold text-rose-950">لم يتم قبول إيصال التحويل السابق</p>
+              <p className="mt-0.5 text-xs text-rose-900">{prepaidStatus.rejectedNote}</p>
+            </div>
+          </div>
+          <Link
+            href="/checkout"
+            className="inline-flex min-h-[42px] items-center rounded-full bg-rose-700 px-5 text-xs font-bold text-white hover:bg-rose-800"
+          >
+            إعادة رفع الإيصال
+          </Link>
+        </div>
+      ) : null}
+
       {gifts.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-[var(--border-subtle)] bg-white px-6 py-16 text-center">
           <h2 className="font-display text-2xl font-bold text-[var(--text-primary)]">
@@ -151,14 +229,20 @@ export function DashboardClient({
           <p className="mx-auto mt-2 max-w-md text-sm text-[var(--text-secondary)]">
             {canUseFreePromo
               ? "ابدأ بقالب جاهز وخصّصه برسالتك وصورك خلال دقيقتين — أول هدية مجاناً لفترة محدودة."
-              : `ابدأ بقالب جاهز وخصّصه برسالتك وصورك خلال دقيقتين (${APP_CONFIG.pricing.templatePriceEgp} ج.م للقالب — المعاينة مجانية).`}
+              : prepaidStatus && prepaidStatus.approvedCreditsCount > 0
+                ? "تم تأكيد تحويلك! ابدأ الآن بتصميم وتخصيص هديتك خلال دقيقتين."
+                : `ابدأ بخطوة سريعة (${priceEgp} ${currencyAr} للهدية عبر إنستاباي أو فودافون كاش) وبعد تأكيد التحويل يفتح لك استوديو التصميم فوراً.`}
           </p>
           <Link
             href="/create"
             className="mt-6 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 text-sm font-bold text-white hover:bg-[var(--accent-primary-hover)]"
           >
             <Plus className="h-4 w-4" />
-            <span>اصنع أول هدية</span>
+            <span>
+              {prepaidStatus && prepaidStatus.approvedCreditsCount > 0
+                ? "ابدأ تصميم هديتك"
+                : "اصنع أول هدية"}
+            </span>
           </Link>
         </div>
       ) : (
@@ -223,7 +307,7 @@ export function DashboardClient({
                       href={`/checkout/${g.id}`}
                       className="inline-flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-bold text-white hover:bg-[var(--accent-primary-hover)]"
                     >
-                      استكمال التحويل / حالة الإيصال ({APP_CONFIG.pricing.templatePriceEgp} ج.م)
+                      استكمال التحويل / حالة الإيصال ({priceEgp} {currencyAr})
                     </Link>
                   ) : (
                     <div className="grid grid-cols-2 gap-2">

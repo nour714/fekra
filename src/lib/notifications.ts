@@ -10,24 +10,35 @@ function escapeTelegramHtml(input: string): string {
 
 export function buildOrderTelegramMessage(params: {
   orderId: string;
-  senderName: string;
-  recipientName: string;
-  templateId: string;
+  senderName?: string | null;
+  recipientName?: string | null;
+  templateId?: string | null;
   amountEgp: number;
   provider: PaymentProviderType;
   senderRef?: string | null;
   userEmail?: string;
+  isPrepaid?: boolean;
 }): string {
   const providerLabel =
     params.provider === "instapay" ? "انستا باي (InstaPay)" : "فودافون كاش (Vodafone Cash)";
   const lines = [
-    `💳 <b>طلب تحويل جديد — ${escapeTelegramHtml(APP_CONFIG.brandNameAr)}</b>`,
+    params.isPrepaid
+      ? `💳 <b>طلب دفع مسبق جديد — ${escapeTelegramHtml(APP_CONFIG.brandNameAr)}</b>`
+      : `💳 <b>طلب تحويل جديد — ${escapeTelegramHtml(APP_CONFIG.brandNameAr)}</b>`,
     ``,
-    `🎁 <b>الهدية:</b> ${escapeTelegramHtml(params.senderName)} ← ${escapeTelegramHtml(params.recipientName)}`,
-    `🎨 <b>القالب:</b> <code>${escapeTelegramHtml(params.templateId)}</code>`,
-    `💰 <b>المبلغ:</b> ${params.amountEgp} ج.م`,
-    `🏦 <b>الوسيلة:</b> ${providerLabel}`,
   ];
+  if (params.senderName && params.recipientName) {
+    lines.push(
+      `🎁 <b>الهدية:</b> ${escapeTelegramHtml(params.senderName)} ← ${escapeTelegramHtml(params.recipientName)}`
+    );
+  } else {
+    lines.push(`🎁 <b>النوع:</b> دفع مسبق قبل التصميم (يُفتح الاستوديو بعد التأكيد)`);
+  }
+  if (params.templateId) {
+    lines.push(`🎨 <b>القالب:</b> <code>${escapeTelegramHtml(params.templateId)}</code>`);
+  }
+  lines.push(`💰 <b>المبلغ:</b> ${params.amountEgp} ج.م`);
+  lines.push(`🏦 <b>الوسيلة:</b> ${providerLabel}`);
   if (params.senderRef) {
     lines.push(`📱 <b>رقم/مرجع المحوّل:</b> <code>${escapeTelegramHtml(params.senderRef)}</code>`);
   }
@@ -36,7 +47,11 @@ export function buildOrderTelegramMessage(params: {
   }
   lines.push(`🆔 <b>رقم الطلب:</b> <code>${escapeTelegramHtml(params.orderId.slice(0, 8))}</code>`);
   lines.push(``);
-  lines.push(`افتح لوحة الإشراف لمراجعة صورة الإيصال وتفعيل الهدية:`);
+  lines.push(
+    params.isPrepaid
+      ? `افتح لوحة الإشراف لمراجعة صورة الإيصال وفتح استوديو التصميم للمستخدم:`
+      : `افتح لوحة الإشراف لمراجعة صورة الإيصال وتفعيل الهدية:`
+  );
   return lines.join("\n");
 }
 
@@ -70,18 +85,19 @@ async function sendTelegramMessage(text: string, buttonLabel: string, buttonUrl:
 
 export async function notifyAdminNewOrder(params: {
   orderId: string;
-  senderName: string;
-  recipientName: string;
-  templateId: string;
+  senderName?: string | null;
+  recipientName?: string | null;
+  templateId?: string | null;
   amountEgp: number;
   provider: PaymentProviderType;
   senderRef?: string | null;
   userEmail?: string;
+  isPrepaid?: boolean;
 }): Promise<boolean> {
   const text = buildOrderTelegramMessage(params);
   return sendTelegramMessage(
     text,
-    "مراجعة الإيصال وتفعيل الهدية ✅",
+    params.isPrepaid ? "مراجعة الإيصال وفتح التصميم ✅" : "مراجعة الإيصال وتفعيل الهدية ✅",
     `${APP_CONFIG.appUrl}/admin`
   );
 }

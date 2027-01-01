@@ -5,6 +5,7 @@ import { deleteMediaObjects } from "./storage";
 export interface CleanupResult {
   deletedOrphans: number;
   deletedPendingGifts: number;
+  deletedRejectedPrepaidOrders: number;
   deletedStorageFiles: number;
   maxAgeHours: number;
 }
@@ -15,6 +16,7 @@ export interface CleanupResult {
  * 2. Abandoned `pending_payment` gifts older than `maxAgeHours` that either have NO submitted payment order
  *    or whose orders are all `rejected` with the latest rejection older than `maxAgeHours`,
  *    along with all their attached media files (including receipt images) in storage.
+ * 3. Rejected prepaid orders (`gift_id IS NULL`) older than `maxAgeHours` along with their receipt images.
  */
 export async function runStorageCleanup(
   maxAgeHours?: number,
@@ -35,8 +37,11 @@ export async function runStorageCleanup(
       ? new Date(nowMs - Math.max(0, options?.orphanMinAgeMinutes ?? 0) * 60_000).toISOString()
       : giftCutoffIso;
 
-  const orphans = await dbRepo.listOrphanMediaOlderThan(orphanCutoffIso);
-  const abandonedGiftIds = await dbRepo.listAbandonedPendingGiftIdsOlderThan(giftCutoffIso);
+  const [orphans, abandonedGiftIds, abandonedRejectedPrepaidOrderIds] = await Promise.all([
+    dbRepo.listOrphanMediaOlderThan(orphanCutoffIso),
+    dbRepo.listAbandonedPendingGiftIdsOlderThan(giftCutoffIso),
+    dbRepo.listAbandonedRejectedPrepaidOrderIdsOlderThan(giftCutoffIso),
+  ]);
 
   const storageKeysToDelete: string[] = [];
 
@@ -50,6 +55,11 @@ export async function runStorageCleanup(
     storageKeysToDelete.push(...giftMediaKeys);
   }
 
+  if (abandonedRejectedPrepaidOrderIds.length > 0) {
+    const prepaidReceiptKeys = await dbRepo.deleteOrdersHardByIds(abandonedRejectedPrepaidOrderIds);
+    storageKeysToDelete.push(...prepaidReceiptKeys);
+  }
+
   const uniqueKeys = Array.from(new Set(storageKeysToDelete));
   if (uniqueKeys.length > 0) {
     await deleteMediaObjects(uniqueKeys);
@@ -58,6 +68,7 @@ export async function runStorageCleanup(
   return {
     deletedOrphans: orphans.length,
     deletedPendingGifts: abandonedGiftIds.length,
+    deletedRejectedPrepaidOrders: abandonedRejectedPrepaidOrderIds.length,
     deletedStorageFiles: uniqueKeys.length,
     maxAgeHours: effectiveHours,
   };

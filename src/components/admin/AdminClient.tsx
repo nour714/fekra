@@ -64,7 +64,10 @@ interface AdminOverview {
   totalMediaBytes: number;
   pendingOrders: Array<{
     id: string;
-    giftId: string;
+    giftId: string | null;
+    isPrepaid: boolean;
+    payerEmail: string | null;
+    buyerDisplayName: string | null;
     giftToken: string;
     senderName: string;
     recipientName: string;
@@ -216,18 +219,20 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
         const json = (await res.json().catch(() => ({}))) as {
           cleanup?: {
             deletedPendingGifts: number;
+            deletedRejectedPrepaidOrders?: number;
             deletedOrphans: number;
             deletedStorageFiles: number;
           };
         };
         if (json.cleanup) {
+          const rejPrepaid = json.cleanup.deletedRejectedPrepaidOrders ?? 0;
           showToast(
             "ok",
-            `تم تنظيف ${json.cleanup.deletedPendingGifts} هدية مهجورة و${json.cleanup.deletedOrphans} ملفاً يتيماً (${json.cleanup.deletedStorageFiles} ملفاً من التخزين).`
+            `تم تنظيف ${json.cleanup.deletedPendingGifts} هدية مهجورة${rejPrepaid > 0 ? ` و${rejPrepaid} طلباً مرفوضاً` : ""} و${json.cleanup.deletedOrphans} ملفاً يتيماً (${json.cleanup.deletedStorageFiles} ملفاً من التخزين).`
           );
         }
       } else if (payload.action === "approve_order") {
-        showToast("ok", "تم تأكيد التحويل وتفعيل الهدية بنجاح.");
+        showToast("ok", "تم تأكيد التحويل وفتح التصميم / تفعيل الهدية بنجاح.");
       } else if (payload.action === "reject_order") {
         setRejectingOrderId(null);
         showToast("ok", "تم رفض الإيصال وإرسال الملاحظة للمستخدم.");
@@ -235,7 +240,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
         setRejectingOrderId(null);
         showToast(
           "ok",
-          "تم رفض الطلب الوهمي وحذف الهدية وملفاتها نهائياً من قاعدة البيانات والتخزين."
+          "تم رفض الطلب الوهمي وحذف الطلب وملفاته نهائياً من قاعدة البيانات والتخزين."
         );
       } else if (payload.action === "delete_gift") {
         showToast("ok", "تم حذف الهدية وملفاتها نهائياً من التخزين.");
@@ -336,7 +341,7 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
     },
     orders: {
       title: "طلبات التحويل قيد المراجعة",
-      subtitle: "مراجعة إيصالات فودافون كاش وإنستاباي وتفعيل الهدايا فوراً.",
+      subtitle: "مراجعة إيصالات فودافون كاش وإنستاباي وفتح التصميم أو تفعيل الهدايا فوراً.",
     },
     gifts: {
       title: "إشراف الهدايا والبلاغات",
@@ -783,9 +788,20 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                           />
                         </a>
                         <div className="min-w-0 flex-1 space-y-1.5 text-sm">
-                          <p className="font-bold text-[var(--text-primary)]">
-                            {o.senderName} ← {o.recipientName}
-                          </p>
+                          {o.isPrepaid ? (
+                            <div className="space-y-1">
+                              <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-800 ring-1 ring-indigo-200">
+                                دفع مسبق (قبل التصميم)
+                              </span>
+                              <p className="truncate font-bold text-[var(--text-primary)]" dir="ltr">
+                                {o.payerEmail || o.buyerDisplayName || "مستخدم"}
+                              </p>
+                            </div>
+                          ) : (
+                            <p className="font-bold text-[var(--text-primary)]">
+                              {o.senderName} ← {o.recipientName}
+                            </p>
+                          )}
                           <p className="text-xs font-bold text-[var(--accent-primary)]">
                             {o.amountEgp} {savedSettings.pricing.currencyAr} ·{" "}
                             {o.provider === "instapay" ? "إنستاباي (InstaPay)" : "فودافون كاش"}
@@ -848,7 +864,9 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                             className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
                           >
                             <CheckCircle2 className="h-4 w-4" />
-                            <span>تأكيد وتفعيل الهدية</span>
+                            <span>
+                              {o.isPrepaid ? "تأكيد التحويل وفتح التصميم" : "تأكيد وتفعيل الهدية"}
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -864,10 +882,15 @@ export function AdminClient({ adminEmail }: { adminEmail: string }) {
                             disabled={busyId === o.id}
                             onClick={() =>
                               setPendingConfirm({
-                                title: "رفض الطلب وحذف الهدية نهائياً؟",
-                                highlight: `${o.senderName} ← ${o.recipientName}`,
-                                description:
-                                  "سيتم رفض هذا الطلب الوهمي وحذف الهدية مع جميع صورها وملفاتها وصورة الإيصال نهائياً من قاعدة البيانات والتخزين.",
+                                title: o.isPrepaid
+                                  ? "رفض الطلب وحذف الإيصال نهائياً؟"
+                                  : "رفض الطلب وحذف الهدية نهائياً؟",
+                                highlight: o.isPrepaid
+                                  ? o.payerEmail || o.buyerDisplayName || "طلب دفع مسبق"
+                                  : `${o.senderName} ← ${o.recipientName}`,
+                                description: o.isPrepaid
+                                  ? "سيتم رفض هذا الطلب الوهمي وحذفه مع صورة الإيصال نهائياً من قاعدة البيانات والتخزين."
+                                  : "سيتم رفض هذا الطلب الوهمي وحذف الهدية مع جميع صورها وملفاتها وصورة الإيصال نهائياً من قاعدة البيانات والتخزين.",
                                 confirmLabel: "رفض وحذف نهائي",
                                 tone: "danger",
                                 payload: {
