@@ -789,7 +789,7 @@ export function GiftBuilder({
 
           {step === 3 ? (
             <div className="space-y-5">
-              {!editGiftId && isLoggedIn && !isAdmin && !freePromoEligible ? (
+              {!editGiftId && isLoggedIn && !isAdmin && !freePromoEligible && !hasPaidCredit ? (
                 <div
                   role="note"
                   className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 text-xs leading-relaxed text-amber-950"

@@ -7,7 +7,11 @@ import { SiteFooter } from "@/components/ui/SiteFooter";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { APP_CONFIG } from "@/lib/config";
 import { getOccasionBySlug, OCCASION_PAGES } from "@/lib/occasions-seo";
+import { isEffectiveFreePromoActive } from "@/lib/site-settings";
+import { getLiveSiteSettings } from "@/lib/site-settings-server";
 import { getTemplateById } from "@/lib/templates";
+
+export const revalidate = 60;
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -40,11 +44,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function OccasionLandingPage({ params }: PageProps) {
-  const { slug } = await params;
+  const [{ slug }, settings] = await Promise.all([params, getLiveSiteSettings()]);
   const occ = getOccasionBySlug(slug);
   if (!occ) notFound();
 
   const tpl = getTemplateById(occ.templateId);
+  const isFreeAvailable =
+    settings.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(settings);
   const pageUrl = `${APP_CONFIG.appUrl}/occasions/${occ.slug}`;
 
   const breadcrumbSchema = {
@@ -127,7 +133,7 @@ export default async function OccasionLandingPage({ params }: PageProps) {
               style={{ backgroundColor: tpl.theme.accent, color: tpl.theme.accentText }}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>ابدأ تصميم هديتك مجاناً</span>
+              <span>{isFreeAvailable ? "ابدأ تصميم هديتك مجاناً" : "ابدأ تصميم هديتك الآن"}</span>
             </Link>
             <Link
               href={`/demo/${tpl.slug}`}

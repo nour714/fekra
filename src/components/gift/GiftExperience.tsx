@@ -25,9 +25,14 @@ import { WaxEnvelope } from "./WaxEnvelope";
 interface GiftExperienceProps {
   gift: RecipientGiftView;
   previewMode?: boolean;
+  isFreePromoActive?: boolean;
 }
 
-export function GiftExperience({ gift, previewMode = false }: GiftExperienceProps) {
+export function GiftExperience({
+  gift,
+  previewMode = false,
+  isFreePromoActive = false,
+}: GiftExperienceProps) {
   const template = getTemplateById(gift.templateId);
   const theme = template.theme;
   const copy = getGenderedCopy(gift.senderGender, gift.recipientGender);
@@ -171,7 +176,7 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
             style={{ backgroundColor: theme.accent, color: theme.accentText }}
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>خصّص هذا القالب مجاناً</span>
+            <span>{isFreePromoActive ? "خصّص هذا القالب مجاناً" : "خصّص هذا القالب"}</span>
           </Link>
         </div>
       ) : null}
@@ -444,7 +449,9 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
                   style={{ backgroundColor: theme.accent, color: theme.accentText }}
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>اصنع هديتك التفاعلية مجاناً</span>
+                  <span>
+                    {isFreePromoActive ? "اصنع هديتك التفاعلية مجاناً" : "اصنع هديتك التفاعلية الآن"}
+                  </span>
                 </Link>
               </footer>
             ) : null}
@@ -474,6 +481,7 @@ export function GiftExperience({ gift, previewMode = false }: GiftExperienceProp
         reasons={gift.payload.reasons || []}
         reasonsTitle={copy.reasonsTitle(gift.payload.reasons?.length || 0)}
         showViralCta={gift.payload.showViralFooter !== false && !previewMode}
+        isFreePromoActive={isFreePromoActive}
         theme={theme}
         variant={giftVariant}
       />

@@ -50,6 +50,11 @@ export function LandingClient({ settings }: { settings?: SiteSettings }) {
   const promoActive = isEffectiveFreePromoActive(cfg);
   const priceEgp = cfg.pricing.templatePriceEgp;
   const currencyAr = cfg.pricing.currencyAr;
+  const isFreeAvailable = promoActive || priceEgp <= 0;
+  const heroPrimaryCtaLabel =
+    !isFreeAvailable && cfg.content.heroPrimaryCta.trim() === "اصنع هديتك مجاناً"
+      ? "اصنع هديتك الآن"
+      : cfg.content.heroPrimaryCta;
 
   return (
     <main id="main-content">
@@ -98,7 +103,7 @@ export function LandingClient({ settings }: { settings?: SiteSettings }) {
                 className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-7 text-base font-bold text-white shadow-lg shadow-[#8e1f3f]/20 transition-all hover:-translate-y-0.5 hover:bg-[var(--accent-primary-hover)] sm:w-auto"
               >
                 <Wand2 className="h-5 w-5" aria-hidden="true" />
-                <span>{cfg.content.heroPrimaryCta}</span>
+                <span>{heroPrimaryCtaLabel}</span>
               </Link>
               <Link
                 href={`/demo/${cfg.templates.defaultTemplateId}`}
@@ -328,11 +333,17 @@ export function LandingClient({ settings }: { settings?: SiteSettings }) {
                 <span className="absolute end-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#18131A] shadow-sm backdrop-blur-sm">
                   {promoActive ? (
                     <>
-                      <span className="line-through opacity-50">{priceEgp} ج.م</span>
+                      <span className="line-through opacity-50">
+                        {priceEgp} {currencyAr}
+                      </span>
                       <span className="text-[var(--accent-primary)]">مجاني لفترة محدودة</span>
                     </>
+                  ) : priceEgp <= 0 ? (
+                    <span className="text-[var(--accent-primary)]">مجاني</span>
                   ) : (
-                    <span>{priceEgp} ج.م</span>
+                    <span>
+                      {priceEgp} {currencyAr}
+                    </span>
                   )}
                 </span>
 
@@ -476,19 +487,31 @@ export function LandingClient({ settings }: { settings?: SiteSettings }) {
             الأسئلة الشائعة عن {cfg.content.brandNameAr}
           </h2>
           <div className="mt-5 divide-y divide-[var(--border-subtle)]">
-            {HOME_FAQS.map((faq) => (
-              <details key={faq.question} className="group py-4 first:pt-0 last:pb-0">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-[var(--text-primary)] sm:text-base">
-                  <span>{faq.question}</span>
-                  <span className="text-lg font-normal text-[var(--accent-primary)] transition-transform group-open:rotate-45">
-                    +
-                  </span>
-                </summary>
-                <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-                  {faq.answer}
-                </p>
-              </details>
-            ))}
+            {HOME_FAQS.map((faq, idx) => {
+              const question =
+                idx === 0 && !isFreeAvailable
+                  ? `كم سعر القالب في ${cfg.content.brandNameAr}؟`
+                  : faq.question;
+              const answer =
+                idx === 0
+                  ? isFreeAvailable
+                    ? `السعر الأساسي لأي قالب هو ${priceEgp} ${currencyAr} فقط (دفع مرة واحدة عبر فودافون كاش أو انستا باي مع رفع إيصال التحويل). وخلال العرض المجاني الحالي، أول ${cfg.pricing.freePromoGiftsPerUser === 1 ? "هدية متاحة مجاناً" : `${cfg.pricing.freePromoGiftsPerUser} هدايا متاحة مجاناً`} لكل مستخدم.`
+                    : `سعر القالب هو ${priceEgp} ${currencyAr} فقط (دفع لمرة واحدة عبر فودافون كاش أو انستا باي مع رفع إيصال التحويل، وبمجرد تأكيد الإدارة يُفتح لك استوديو التصميم فوراً).`
+                  : faq.answer;
+              return (
+                <details key={faq.question} className="group py-4 first:pt-0 last:pb-0">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-[var(--text-primary)] sm:text-base">
+                    <span>{question}</span>
+                    <span className="text-lg font-normal text-[var(--accent-primary)] transition-transform group-open:rotate-45">
+                      +
+                    </span>
+                  </summary>
+                  <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                    {answer}
+                  </p>
+                </details>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -499,14 +522,16 @@ export function LandingClient({ settings }: { settings?: SiteSettings }) {
           جاهز تفرح شخص غالي عليك النهاردة؟
         </h2>
         <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-          التجربة مجانية تماماً خلال مرحلة الإطلاق على {cfg.content.brandNameAr} — بدون بطاقة بنكية وبدون انتظار.
+          {isFreeAvailable
+            ? `التجربة مجانية لأول هدية خلال فترة العرض على ${cfg.content.brandNameAr} — بدون بطاقة بنكية وبدون انتظار.`
+            : `سعر الهدية ${priceEgp} ${currencyAr} فقط لمرة واحدة عبر إنستاباي أو فودافون كاش — بدون اشتراكات وبدون تعقيد.`}
         </p>
         <Link
           href="/create"
           className="mt-7 inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-9 text-base font-bold text-white shadow-lg shadow-[#8e1f3f]/25 transition-transform hover:-translate-y-0.5 hover:bg-[var(--accent-primary-hover)]"
         >
           <Sparkles className="h-5 w-5" aria-hidden="true" />
-          <span>ابدأ هديتك الآن مجاناً</span>
+          <span>{isFreeAvailable ? "ابدأ هديتك الآن مجاناً" : "ابدأ هديتك الآن"}</span>
         </Link>
       </section>
     </main>

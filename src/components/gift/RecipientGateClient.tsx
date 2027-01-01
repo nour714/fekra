@@ -26,7 +26,13 @@ interface GateState {
   isOwnerPreview?: boolean;
 }
 
-export function RecipientGateClient({ token }: { token: string }) {
+export function RecipientGateClient({
+  token,
+  isFreePromoActive = false,
+}: {
+  token: string;
+  isFreePromoActive?: boolean;
+}) {
   const [loading, setLoading] = useState(true);
   const [state, setState] = useState<GateState | null>(null);
   const [gift, setGift] = useState<RecipientGiftView | null>(null);
@@ -131,7 +137,7 @@ export function RecipientGateClient({ token }: { token: string }) {
   }
 
   if (gift) {
-    return <GiftExperience gift={gift} />;
+    return <GiftExperience gift={gift} isFreePromoActive={isFreePromoActive} />;
   }
 
   if (!state) {
@@ -145,7 +151,9 @@ export function RecipientGateClient({ token }: { token: string }) {
             الهدية غير متاحة حالياً
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-            ربما تم حذف الرابط أو إيقافه أو أنه غير صحيح. يمكنك إنشاء هديتك التفاعلية الخاصة مجاناً.
+            {isFreePromoActive
+              ? "ربما تم حذف الرابط أو إيقافه أو أنه غير صحيح. يمكنك إنشاء هديتك التفاعلية الخاصة مجاناً."
+              : "ربما تم حذف الرابط أو إيقافه أو أنه غير صحيح. يمكنك إنشاء هديتك التفاعلية الخاصة الآن."}
           </p>
           <Link
             href="/"

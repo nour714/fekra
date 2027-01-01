@@ -3,6 +3,8 @@ import { RecipientGateClient } from "@/components/gift/RecipientGateClient";
 import { APP_CONFIG } from "@/lib/config";
 import { dbRepo } from "@/lib/db";
 import { isTimeCapsuleLocked } from "@/lib/gift-view";
+import { isEffectiveFreePromoActive } from "@/lib/site-settings";
+import { getLiveSiteSettings } from "@/lib/site-settings-server";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +41,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function RecipientGiftPage({ params }: PageProps) {
-  const { token } = await params;
-  return <RecipientGateClient token={token} />;
+  const [{ token }, settings] = await Promise.all([params, getLiveSiteSettings()]);
+  const isFreePromoActive =
+    settings.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(settings);
+  return <RecipientGateClient token={token} isFreePromoActive={isFreePromoActive} />;
 }

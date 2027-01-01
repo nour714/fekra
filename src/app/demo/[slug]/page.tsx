@@ -4,7 +4,11 @@ import { GiftExperience } from "@/components/gift/GiftExperience";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { APP_CONFIG } from "@/lib/config";
 import { DEMO_GIFTS } from "@/lib/demo-gifts";
+import { isEffectiveFreePromoActive } from "@/lib/site-settings";
+import { getLiveSiteSettings } from "@/lib/site-settings-server";
 import { getTemplateById, TEMPLATES } from "@/lib/templates";
+
+export const revalidate = 60;
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -30,12 +34,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function DemoTemplatePage({ params }: PageProps) {
-  const { slug } = await params;
+  const [{ slug }, settings] = await Promise.all([params, getLiveSiteSettings()]);
   const demo = DEMO_GIFTS[slug];
   if (!demo) {
     notFound();
   }
   const tpl = getTemplateById(slug);
+  const isFreePromoActive =
+    settings.pricing.templatePriceEgp <= 0 || isEffectiveFreePromoActive(settings);
   const breadcrumb = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -53,7 +59,7 @@ export default async function DemoTemplatePage({ params }: PageProps) {
   return (
     <>
       <JsonLd data={breadcrumb} />
-      <GiftExperience gift={demo} />
+      <GiftExperience gift={demo} isFreePromoActive={isFreePromoActive} />
     </>
   );
 }

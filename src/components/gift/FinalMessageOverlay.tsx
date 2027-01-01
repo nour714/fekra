@@ -17,6 +17,7 @@ interface FinalMessageOverlayProps {
   reasons: string[];
   reasonsTitle: string;
   showViralCta: boolean;
+  isFreePromoActive?: boolean;
   theme: TemplateThemeTokens;
   variant?: "default" | "newyear";
 }
@@ -29,6 +30,7 @@ export function FinalMessageOverlay({
   reasons,
   reasonsTitle,
   showViralCta,
+  isFreePromoActive = false,
   theme,
   variant = "default",
 }: FinalMessageOverlayProps) {
@@ -186,7 +188,9 @@ export function FinalMessageOverlay({
           >
             <p className="font-display text-xl font-bold">جاء دورك تصنع لحظة زي دي!</p>
             <p className="mt-1 text-xs sm:text-sm" style={{ color: theme.textMuted }}>
-              اصنع هديتك التفاعلية على {APP_CONFIG.brandNameAr} مجاناً خلال دقيقتين
+              {isFreePromoActive
+                ? `اصنع هديتك التفاعلية على ${APP_CONFIG.brandNameAr} مجاناً خلال دقيقتين`
+                : `اصنع هديتك التفاعلية على ${APP_CONFIG.brandNameAr} خلال دقيقتين`}
             </p>
             <Link
               href="/create?utm_source=gift_final_card&utm_medium=referral"
@@ -194,7 +198,7 @@ export function FinalMessageOverlay({
               style={{ backgroundColor: theme.accent, color: theme.accentText }}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>اصنع هديتك مجاناً</span>
+              <span>{isFreePromoActive ? "اصنع هديتك مجاناً" : "اصنع هديتك الآن"}</span>
             </Link>
           </motion.div>
         ) : null}

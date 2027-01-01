@@ -43,6 +43,8 @@ export async function PUT(request: Request) {
     revalidatePath("/create");
     revalidatePath("/checkout");
     revalidatePath("/dashboard");
+    revalidatePath("/demo", "layout");
+    revalidatePath("/occasions", "layout");
     return NextResponse.json({ ok: true, settings: saved });
   } catch (err) {
     if (err instanceof Error && err.message === "UNAUTHORIZED") {
